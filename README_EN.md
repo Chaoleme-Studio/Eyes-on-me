@@ -86,8 +86,8 @@ cd /Users/wong/Code/RustLang/Eyes_on_me
 
 Default address:
 
-- Default listen address: `127.0.0.1:8787` (local access only)
-- Local access URL: `http://127.0.0.1:8787`
+- Default listen address: `127.0.0.1:5010` (local access only)
+- Local access URL: `http://127.0.0.1:5010`
 - Default database file: `DB/eyes-on-me.db`
 - The server binary embeds the web UI by default, so it does not require an external `web/dist`
 
@@ -101,7 +101,7 @@ EYES_ON_ME_DASHBOARD_TOKEN='replace-with-a-long-random-dashboard-token' \
 ./_scripts/run-server-public.sh
 
 AGENT_API_TOKEN='replace-with-a-long-random-agent-token' \
-AGENT_SERVER_API_BASE_URL='http://server-address:8787' \
+AGENT_SERVER_API_BASE_URL='http://server-address:5010' \
 ./_scripts/run-agent.sh
 ```
 
@@ -156,13 +156,13 @@ Set `EYES_ON_ME_INTEGRATION_TOKEN` to enable the authenticated JSON-RPC MCP endp
 To temporarily change the server address:
 
 ```bash
-AGENT_SERVER_API_BASE_URL=http://127.0.0.1:8787 ./_scripts/run-agent.sh
+AGENT_SERVER_API_BASE_URL=http://127.0.0.1:5010 ./_scripts/run-agent.sh
 ```
 
 ### Open the page
 
 ```text
-http://127.0.0.1:8787/
+http://127.0.0.1:5010/
 ```
 
 You can switch directly on the home page:
@@ -185,7 +185,7 @@ Frontend development URL:
 
 - `http://127.0.0.1:5173`
 
-Vite already proxies `/api` and `/health` to the local server at `http://127.0.0.1:8787`.
+Vite already proxies `/api` and `/health` to the local server at `http://127.0.0.1:5010`.
 
 If you want to force the server to read a specific external static directory, you can still override it:
 

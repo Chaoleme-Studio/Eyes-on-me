@@ -110,7 +110,7 @@ set ROOT_DIR=%~dp0
 cd /d \"%ROOT_DIR%\"
 if not exist \"%ROOT_DIR%DB\" mkdir \"%ROOT_DIR%DB\"
 if \"%EYES_ON_ME_HOST%\"==\"\" set EYES_ON_ME_HOST=0.0.0.0
-if \"%EYES_ON_ME_PORT%\"==\"\" set EYES_ON_ME_PORT=8787
+if \"%EYES_ON_ME_PORT%\"==\"\" set EYES_ON_ME_PORT=5010
 if \"%EYES_ON_ME_DATABASE_URL%\"==\"\" set EYES_ON_ME_DATABASE_URL=sqlite://DB/eyes-on-me.db
 \"%ROOT_DIR%bin\\$SERVER_BIN_NAME\""
 
@@ -119,14 +119,14 @@ set ROOT_DIR=%~dp0
 cd /d \"%ROOT_DIR%\"
 if not exist \"%ROOT_DIR%DB\" mkdir \"%ROOT_DIR%DB\"
 if \"%EYES_ON_ME_HOST%\"==\"\" set EYES_ON_ME_HOST=0.0.0.0
-if \"%EYES_ON_ME_PORT%\"==\"\" set EYES_ON_ME_PORT=8787
+if \"%EYES_ON_ME_PORT%\"==\"\" set EYES_ON_ME_PORT=5010
 if \"%EYES_ON_ME_DATABASE_URL%\"==\"\" set EYES_ON_ME_DATABASE_URL=sqlite://DB/eyes-on-me.db
 \"%ROOT_DIR%bin\\$SERVER_BIN_NAME\""
 
     write_windows_script "$OUTPUT_DIR/$AGENT_RUN_NAME" "@echo off
 set ROOT_DIR=%~dp0
 cd /d \"%ROOT_DIR%\"
-if \"%AGENT_SERVER_API_BASE_URL%\"==\"\" set AGENT_SERVER_API_BASE_URL=http://127.0.0.1:8787
+if \"%AGENT_SERVER_API_BASE_URL%\"==\"\" set AGENT_SERVER_API_BASE_URL=http://127.0.0.1:5010
 \"%ROOT_DIR%bin\\$AGENT_BIN_NAME\""
     return
   fi
@@ -137,7 +137,7 @@ ROOT_DIR=\"\$(cd \"\$(dirname \"\$0\")\" && pwd)\"
 cd \"\$ROOT_DIR\"
 mkdir -p \"\$ROOT_DIR/DB\"
 export EYES_ON_ME_HOST=\"\${EYES_ON_ME_HOST:-0.0.0.0}\"
-export EYES_ON_ME_PORT=\"\${EYES_ON_ME_PORT:-8787}\"
+export EYES_ON_ME_PORT=\"\${EYES_ON_ME_PORT:-5010}\"
 export EYES_ON_ME_DATABASE_URL=\"\${EYES_ON_ME_DATABASE_URL:-sqlite://\$ROOT_DIR/DB/eyes-on-me.db}\"
 exec \"\$ROOT_DIR/bin/$SERVER_BIN_NAME\""
 
@@ -147,7 +147,7 @@ ROOT_DIR=\"\$(cd \"\$(dirname \"\$0\")\" && pwd)\"
 cd \"\$ROOT_DIR\"
 mkdir -p \"\$ROOT_DIR/DB\"
 export EYES_ON_ME_HOST=\"\${EYES_ON_ME_HOST:-0.0.0.0}\"
-export EYES_ON_ME_PORT=\"\${EYES_ON_ME_PORT:-8787}\"
+export EYES_ON_ME_PORT=\"\${EYES_ON_ME_PORT:-5010}\"
 export EYES_ON_ME_DATABASE_URL=\"\${EYES_ON_ME_DATABASE_URL:-sqlite://\$ROOT_DIR/DB/eyes-on-me.db}\"
 exec \"\$ROOT_DIR/bin/$SERVER_BIN_NAME\""
 
@@ -155,7 +155,7 @@ exec \"\$ROOT_DIR/bin/$SERVER_BIN_NAME\""
 set -euo pipefail
 ROOT_DIR=\"\$(cd \"\$(dirname \"\$0\")\" && pwd)\"
 cd \"\$ROOT_DIR\"
-export AGENT_SERVER_API_BASE_URL=\"\${AGENT_SERVER_API_BASE_URL:-http://127.0.0.1:8787}\"
+export AGENT_SERVER_API_BASE_URL=\"\${AGENT_SERVER_API_BASE_URL:-http://127.0.0.1:5010}\"
 export AGENT_CONFIG_PATH=\"\${AGENT_CONFIG_PATH:-\$ROOT_DIR/client-desktop.config.json}\"
 export AGENT_NO_PROMPT=\"\${AGENT_NO_PROMPT:-1}\"
 exec \"\$ROOT_DIR/bin/$AGENT_BIN_NAME\""
@@ -198,7 +198,7 @@ collect_bundle() {
 
   cat > "$OUTPUT_DIR/client-desktop.config.example.json" <<'EOF'
 {
-  "server_api_base_url": "http://127.0.0.1:8787",
+  "server_api_base_url": "http://127.0.0.1:5010",
   "device_id": "my-device",
   "agent_name": "client-desktop",
   "api_token": "dev-agent-token"

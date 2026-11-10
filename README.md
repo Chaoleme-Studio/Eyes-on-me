@@ -84,8 +84,8 @@ cd /Users/wong/Code/RustLang/Eyes_on_me
 
 默认地址：
 
-- 默认监听：`127.0.0.1:8787`，只允许本机访问
-- 本机访问：`http://127.0.0.1:8787`
+- 默认监听：`127.0.0.1:5010`，只允许本机访问
+- 本机访问：`http://127.0.0.1:5010`
 - 默认数据库文件：`DB/eyes-on-me.db`
 - 服务端二进制默认内嵌前端页面资源，不依赖外部 `web/dist`
 
@@ -101,7 +101,7 @@ EYES_ON_ME_DASHBOARD_TOKEN='replace-with-a-long-random-dashboard-token' \
 
 # 采集端
 AGENT_API_TOKEN='replace-with-a-long-random-agent-token' \
-AGENT_SERVER_API_BASE_URL='http://server-address:8787' \
+AGENT_SERVER_API_BASE_URL='http://server-address:5010' \
 ./_scripts/run-agent.sh
 ```
 
@@ -166,7 +166,7 @@ EYES_ON_ME_S3_SECRET_KEY='secret-key' \
 ./_scripts/run-server.sh
 ```
 
-MCP 使用独立 Token，默认关闭。配置后把 `POST http://127.0.0.1:8787/mcp` 作为 HTTP JSON-RPC 端点，并发送 `Authorization: Bearer ...`：
+MCP 使用独立 Token，默认关闭。配置后把 `POST http://127.0.0.1:5010/mcp` 作为 HTTP JSON-RPC 端点，并发送 `Authorization: Bearer ...`：
 
 ```bash
 EYES_ON_ME_INTEGRATION_TOKEN='replace-with-a-long-random-integration-token' ./_scripts/run-server.sh
@@ -177,13 +177,13 @@ EYES_ON_ME_INTEGRATION_TOKEN='replace-with-a-long-random-integration-token' ./_s
 如果要临时改服务端地址：
 
 ```bash
-AGENT_SERVER_API_BASE_URL=http://127.0.0.1:8787 ./_scripts/run-agent.sh
+AGENT_SERVER_API_BASE_URL=http://127.0.0.1:5010 ./_scripts/run-agent.sh
 ```
 
 ### 打开页面
 
 ```text
-http://127.0.0.1:8787/
+http://127.0.0.1:5010/
 ```
 
 首页里直接可以切：
@@ -200,7 +200,7 @@ http://127.0.0.1:8787/
 
 - `http://127.0.0.1:5173`
 
-Vite 已经把 `/api` 和 `/health` 代理到本地服务端 `http://127.0.0.1:8787`。
+Vite 已经把 `/api` 和 `/health` 代理到本地服务端 `http://127.0.0.1:5010`。
 
 如果你想强制让服务端读取某个外部静态目录，也可以手动指定：
 

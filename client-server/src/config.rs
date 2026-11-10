@@ -58,7 +58,7 @@ impl Config {
         let port = env::var("EYES_ON_ME_PORT")
             .ok()
             .and_then(|value| value.parse().ok())
-            .unwrap_or(8787);
+            .unwrap_or(5010);
 
         let web_dist_dir = env::var("EYES_ON_ME_WEB_DIST")
             .ok()

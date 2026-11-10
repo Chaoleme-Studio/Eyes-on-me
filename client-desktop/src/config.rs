@@ -683,7 +683,7 @@ fn write_stable_identity(path: &Path, identity: &StoredIdentity) -> io::Result<(
 fn default_server_api_base_url() -> String {
     env::var("AGENT_SERVER_API_BASE_URL")
         .or_else(|_| env::var("AGENT_SERVER_WS_URL"))
-        .unwrap_or_else(|_| "http://127.0.0.1:8787".to_string())
+        .unwrap_or_else(|_| "http://127.0.0.1:5010".to_string())
 }
 
 fn generated_device_id() -> String {
@@ -723,7 +723,7 @@ fn prompt_server_api_base_url(default_value: &str) -> io::Result<String> {
     let mut stdout = io::stdout();
     writeln!(
         stdout,
-        "Please enter backend address (example: http://127.0.0.1:8787)"
+        "Please enter backend address (example: http://127.0.0.1:5010)"
     )?;
     write!(stdout, "Backend address [{default_value}]: ")?;
     stdout.flush()?;

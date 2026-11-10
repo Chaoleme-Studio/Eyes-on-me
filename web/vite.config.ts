@@ -6,8 +6,8 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      "/health": "http://127.0.0.1:8787",
-      "/api": "http://127.0.0.1:8787"
+      "/health": "http://127.0.0.1:5010",
+      "/api": "http://127.0.0.1:5010"
     }
   },
   build: {
