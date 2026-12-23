@@ -8,15 +8,15 @@ A headless, multi-device local activity telemetry system and hot-pluggable C-ABI
 
 ## 1. Screenshots
 
-### Overview (Focus, Projects, Semantic Intent, Rhythm, Transition Paths)
+### Live Fleet Monitor Wall (50–100+ Device Cards, 3 Densities & Slide-Over Inspector)
 
-![Overview](docs/assets/Home.png)
+![Live Fleet Monitor Wall](docs/assets/Live.png)
 
-### Live Fleet Monitor (50–100+ Devices, Inline History & Live Stream)
+### Fleet Overview (Cluster KPIs, Anomaly Watchlist & Device Leaderboard)
 
-![Live Fleet Monitor](docs/assets/Live.png)
+![Fleet Overview](docs/assets/Home.png)
 
-### Reports & Reviews (Daily / Period Reviews / Git Commits)
+### Fleet Summary Report & Reviews (Executive Markdown / Daily / Period / Git)
 
 ![Reports](docs/assets/Reports.png)
 
@@ -47,8 +47,11 @@ Eyes_on_me/
 
 ---
 
-## 3. Analytics Dimensions
+## 3. Fleet Monitoring & Analytics Dimensions
 
+- **Live Fleet Monitor Wall (`/live`)**: card grid built for 50–100+ devices showing current activity, real-time summary, Top 3 apps, and 3 tags (`project / category / domain`), with **Compact / Standard / Detailed** density modes, table toggle, and a right-side Slide-Over Inspector Drawer (`J`/`K`/`←`/`→` stepping, `Esc` to close).
+- **Fleet Overview (`/`)**: cluster KPIs, anomaly watchlist (spool backlog, high switching, low focus, paused, offline), per-device comparison leaderboard, cluster 24h rhythm, and shared apps/domains with device reach counts.
+- **Fleet Summary Report (`/reports`)**: default executive Markdown report across the entire fleet (`/api/reports/fleet`, `/api/reports/fleet/export`), alongside daily reports, weekly/monthly reviews, and read-only Git commits.
 - **Time breakdown**: total active, scheduled work hours, after-hours, browser, idle, and locked durations.
 - **Apps & windows**: app-level totals with drill-down drawers per window/tab.
 - **Browser hierarchy**: `browser -> domain -> page` durations and session counts.

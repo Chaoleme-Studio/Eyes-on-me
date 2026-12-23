@@ -1,39 +1,30 @@
 <script setup lang="ts">
 import {
-  AppWindow,
-  ArrowRight,
+  AlertTriangle,
+  BarChart3,
   Clock3,
-  FolderKanban,
-  Gauge,
   Globe2,
+  History,
   Laptop2,
-  Moon,
-  TimerReset
+  Radio,
+  ShieldAlert,
+  TimerReset,
+  Users
 } from "@lucide/vue";
 import { computed, onActivated, onMounted, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
-import { fetchAnalysisOverview, fetchDevices, peekAnalysisOverview, peekDevices } from "../api";
-import AppDetailDrawer from "../components/AppDetailDrawer.vue";
+import { fetchAnalysisOverview, fetchFleetLive, fetchFleetReport } from "../api";
 import CategoryBreakdown from "../components/CategoryBreakdown.vue";
 import DailyTrend from "../components/DailyTrend.vue";
-import FocusRing from "../components/FocusRing.vue";
 import HourlyActivityChart from "../components/HourlyActivityChart.vue";
 import RangeSwitcher from "../components/RangeSwitcher.vue";
-import {
-  activityHeadline,
-  deriveStatusFromActivity,
-  formatDateTime,
-  formatDurationLong,
-  isFreshActivity,
-  usageShare
-} from "../lib/activity";
+import { formatDateTime, formatDurationLong, usageShare } from "../lib/activity";
 import { analysisRangeLabel, normalizeAnalysisRange } from "../lib/analysis-range";
 import type {
   AnalysisOverviewResponse,
   AnalysisRange,
-  AppUsageBucket,
-  DevicesResponse,
-  FocusMetrics
+  FleetLiveResponse,
+  FleetReportResponse
 } from "../types";
 
 const props = defineProps<{
@@ -45,90 +36,32 @@ const props = defineProps<{
 const route = useRoute();
 const router = useRouter();
 const selectedRange = computed(() => normalizeAnalysisRange(route.query.range));
-const initialAnalysis = peekAnalysisOverview(selectedRange.value);
-const initialDevices = peekDevices();
-const loading = ref(!initialAnalysis || !initialDevices);
+const loading = ref(true);
 const error = ref<string | null>(null);
-const analysis = ref<AnalysisOverviewResponse | null>(initialAnalysis);
-const devicesResponse = ref<DevicesResponse | null>(initialDevices);
-const selectedApp = ref<AppUsageBucket | null>(null);
-
-const devicesById = computed(
-  () => new Map((devicesResponse.value?.devices ?? []).map((item) => [item.device.deviceId, item]))
-);
-const topApps = computed(() => analysis.value?.topAppUsage ?? []);
-const topDomains = computed(() => analysis.value?.topDomainUsage ?? []);
-const projectUsage = computed(() =>
-  (analysis.value?.projectUsage ?? []).filter((item) => item.totalTrackedMs > 0)
-);
-const projectTotal = computed(() =>
-  projectUsage.value.reduce((sum, item) => sum + item.totalTrackedMs, 0)
-);
-const focusMetrics = computed<FocusMetrics | null>(() => {
-  const fm = analysis.value?.focusMetrics;
-  return fm && fm.totalTrackedMs > 0 ? fm : null;
-});
-const semanticPalette: Record<string, string> = {
-  coding: "#059669",
-  code_review: "#0d9488",
-  ai_collab: "#7c3aed",
-  writing: "#d97706",
-  reading: "#2563eb",
-  research: "#4f46e5",
-  meeting: "#e11d48",
-  chat: "#f43f5e",
-  planning: "#ca8a04",
-  design: "#9333ea",
-  audio: "#db2777",
-  video: "#ec4899",
-  entertainment: "#f97316",
-  other: "#64748b"
-};
-const semanticUsage = computed(() =>
-  (analysis.value?.semanticUsage ?? []).filter((item) => item.totalTrackedMs > 0)
-);
-const semanticTotal = computed(() =>
-  semanticUsage.value.reduce((sum, item) => sum + item.totalTrackedMs, 0)
-);
-const topTransitions = computed(() => analysis.value?.topTransitions ?? []);
-const rhythmSummary = computed(() => {
-  const r = analysis.value?.rhythmSummary;
-  return r && r.activeDays > 0 ? r : null;
-});
-const isEmpty = computed(() => !analysis.value || analysis.value.totalTrackedMs === 0);
-const deviceRows = computed(() =>
-  (analysis.value?.devices ?? []).map((item) => {
-    const overview = devicesById.value.get(item.deviceId);
-    return {
-      ...item,
-      recording: overview?.recording ?? null,
-      headline: overview?.device ? activityHeadline(overview.device) : item.currentLabel,
-      statusText:
-        overview?.recording && !overview.recording.desiredEnabled
-          ? "采集已暂停"
-          : overview?.device
-            ? deriveStatusFromActivity(overview.device)
-            : `正在使用 ${item.currentLabel}`,
-      fresh:
-        overview?.recording?.desiredEnabled !== false && overview?.device
-          ? isFreshActivity(overview.device, props.nowMs)
-          : false,
-      appName: overview?.device.app.name ?? "暂无应用"
-    };
-  })
-);
+const analysis = ref<AnalysisOverviewResponse | null>(null);
+const fleetLive = ref<FleetLiveResponse | null>(null);
+const fleetReport = ref<FleetReportResponse | null>(null);
 
 let hasMounted = false;
 
+const summary = computed(() => fleetReport.value?.executiveSummary ?? null);
+const liveSummary = computed(() => fleetLive.value?.summary ?? null);
+const anomalies = computed(() => fleetReport.value?.anomalies ?? []);
+const leaderboard = computed(() => fleetReport.value?.deviceLeaderboard ?? []);
+const sharedApps = computed(() => fleetReport.value?.sharedTopApps ?? []);
+const sharedDomains = computed(() => fleetReport.value?.sharedTopDomains ?? []);
+
 async function loadData(force = false) {
-  loading.value = !analysis.value || !devicesResponse.value;
+  if (!analysis.value && !fleetLive.value) loading.value = true;
   try {
-    const [nextAnalysis, nextDevices] = await Promise.all([
+    const [nextAnalysis, nextLive, nextReport] = await Promise.all([
       fetchAnalysisOverview(selectedRange.value, force),
-      fetchDevices(force)
+      fetchFleetLive("today"),
+      fetchFleetReport()
     ]);
     analysis.value = nextAnalysis;
-    devicesResponse.value = nextDevices;
+    fleetLive.value = nextLive;
+    fleetReport.value = nextReport;
     error.value = null;
   } catch (err) {
     error.value = err instanceof Error ? err.message : String(err);
@@ -143,17 +76,28 @@ async function updateRange(range: AnalysisRange) {
   }
 }
 
+function stateLabel(state: string, enabled: boolean) {
+  if (!enabled) return "已暂停";
+  switch (state) {
+    case "online": return "活跃";
+    case "idle": return "空闲";
+    case "locked": return "锁屏";
+    default: return "离线";
+  }
+}
+
+function stateKey(state: string, enabled: boolean) {
+  return !enabled ? "paused" : state;
+}
+
 onMounted(() => {
   hasMounted = true;
-  if (loading.value) void loadData();
+  void loadData();
 });
 onActivated(() => {
   if (hasMounted) void loadData(true);
 });
-watch(selectedRange, () => {
-  analysis.value = peekAnalysisOverview(selectedRange.value);
-  void loadData();
-});
+watch(selectedRange, () => void loadData(false));
 watch(() => props.refreshToken, () => void loadData(true));
 </script>
 
@@ -161,170 +105,122 @@ watch(() => props.refreshToken, () => void loadData(true));
   <div class="page-stack">
     <header class="page-heading">
       <div>
-        <span class="section-kicker">Overview</span>
-        <h1>活动概览</h1>
-        <p v-if="analysis">{{ analysisRangeLabel(selectedRange) }} · 更新于 {{ formatDateTime(analysis.generatedAt) }}</p>
+        <span class="section-kicker">Fleet Overview</span>
+        <h1>集群概览</h1>
+        <p v-if="analysis">
+          面向多设备集群的全局监控与对比分析 · {{ analysisRangeLabel(selectedRange) }} · 更新于 {{ formatDateTime(analysis.generatedAt) }}
+        </p>
       </div>
-      <RangeSwitcher :model-value="selectedRange" @update:model-value="updateRange" />
+      <div class="page-heading__tools">
+        <RouterLink class="primary-button" to="/live"><Radio :size="15" />进入实时监控墙</RouterLink>
+        <RangeSwitcher :model-value="selectedRange" @update:model-value="updateRange" />
+      </div>
     </header>
 
-    <div v-if="loading" class="state-view"><span class="spinner" /> 正在整理活动数据</div>
+    <div v-if="loading" class="state-view"><span class="spinner" /> 正在汇总集群数据</div>
     <div v-else-if="error" class="state-view is-error">{{ error }}</div>
-    <div v-else-if="isEmpty" class="state-view">
-      <Clock3 :size="24" />
-      <strong>这个时间范围还没有活动</strong>
-      <span>桌面端 Agent 或嵌入式 SDK 开始上报后，这里会自动呈现统计。</span>
-    </div>
 
-    <template v-else-if="analysis">
-      <section class="metric-grid" aria-label="核心统计">
+    <template v-else>
+      <!-- Cluster KPI Strip -->
+      <section class="metric-grid metric-grid--six" aria-label="集群核心指标">
         <article class="metric-card is-primary">
-          <span><Clock3 :size="15" /> 活跃时长</span>
-          <strong class="tabular-nums">{{ formatDurationLong(analysis.totalTrackedMs) }}</strong>
-          <small>{{ analysis.deviceCount }} 台设备参与统计</small>
+          <span><Users :size="15" /> 接入设备</span>
+          <strong class="tabular-nums">{{ liveSummary?.totalDevices ?? 0 }}</strong>
+          <small>活跃 {{ liveSummary?.onlineCount ?? 0 }} · 今日活跃 {{ summary?.activeDeviceCount ?? 0 }}</small>
         </article>
         <article class="metric-card">
-          <span><TimerReset :size="15" /> 工作时段</span>
-          <strong class="tabular-nums">{{ formatDurationLong(analysis.workTrackedMs) }}</strong>
-          <small>{{ usageShare(analysis.totalTrackedMs, analysis.workTrackedMs).toFixed(0) }}% 符合排程</small>
+          <span><Laptop2 :size="15" /> 在线 / 空闲</span>
+          <strong class="tabular-nums">{{ liveSummary?.onlineCount ?? 0 }} / {{ (liveSummary?.idleCount ?? 0) + (liveSummary?.lockedCount ?? 0) }}</strong>
+          <small>锁屏 {{ liveSummary?.lockedCount ?? 0 }} · 离线 {{ liveSummary?.offlineCount ?? 0 }}</small>
         </article>
         <article class="metric-card">
-          <span><Globe2 :size="15" /> 浏览器</span>
-          <strong class="tabular-nums">{{ formatDurationLong(analysis.browserTrackedMs) }}</strong>
-          <small>{{ analysis.topDomainUsage.length }} 个主要域名</small>
+          <span><ShieldAlert :size="15" /> 异常 / 暂停</span>
+          <strong class="tabular-nums">{{ liveSummary?.anomalyCount ?? 0 }}</strong>
+          <small>暂停 {{ liveSummary?.pausedCount ?? 0 }} 台</small>
         </article>
         <article class="metric-card">
-          <span><Moon :size="15" /> 非工作时段</span>
-          <strong class="tabular-nums">{{ formatDurationLong(analysis.afterHoursTrackedMs) }}</strong>
-          <small>空闲 {{ formatDurationLong(analysis.idleTrackedMs) }}</small>
+          <span><Clock3 :size="15" /> 集群累计活跃</span>
+          <strong class="tabular-nums">{{ formatDurationLong(analysis?.totalTrackedMs ?? 0) }}</strong>
+          <small>所选范围总计</small>
         </article>
         <article class="metric-card">
-          <span><AppWindow :size="15" /> 活跃应用</span>
-          <strong class="tabular-nums">{{ analysis.appCount }}</strong>
-          <small>{{ analysis.topAppUsage.reduce((sum, item) => sum + item.windows.length, 0) }} 个窗口 / 标签页</small>
+          <span><TimerReset :size="15" /> 加权专注分</span>
+          <strong class="tabular-nums">{{ summary?.weightedFocusScore ?? 0 }}</strong>
+          <small>均值切换 {{ summary?.avgSwitchesPerHour ?? 0 }}/h</small>
+        </article>
+        <article class="metric-card">
+          <span><Globe2 :size="15" /> 覆盖应用 / 域名</span>
+          <strong class="tabular-nums">{{ analysis?.appCount ?? 0 }} / {{ analysis?.topDomainUsage.length ?? 0 }}</strong>
+          <small>浏览器 {{ formatDurationLong(analysis?.browserTrackedMs ?? 0) }}</small>
         </article>
       </section>
 
-      <section v-if="focusMetrics || projectUsage.length" class="dashboard-grid insight-grid">
-        <article v-if="focusMetrics" class="data-section">
-          <header class="section-heading">
-            <div><span class="section-kicker">Focus</span><h2>专注度分析</h2></div>
-            <span class="inline-chip"><Gauge :size="13" /> {{ focusMetrics.contextSwitches }} 次切换</span>
-          </header>
-          <FocusRing :metrics="focusMetrics" />
-        </article>
-
-        <article v-if="projectUsage.length" class="data-section">
-          <header class="section-heading">
-            <div><span class="section-kicker">Projects</span><h2>项目归属分布</h2></div>
-            <span class="inline-chip"><FolderKanban :size="13" /> {{ projectUsage.length }} 项</span>
-          </header>
-          <div class="category-breakdown">
-            <div class="category-breakdown__bar" aria-hidden="true">
-              <span
-                v-for="project in projectUsage"
-                :key="project.key"
-                :style="{
-                  width: `${usageShare(projectTotal, project.totalTrackedMs)}%`,
-                  backgroundColor: project.color
-                }"
-              />
+      <!-- Anomalies Watchlist -->
+      <section v-if="anomalies.length" class="data-section anomaly-section">
+        <header class="section-heading">
+          <div><span class="section-kicker">Watchlist</span><h2>异常与关注清单</h2></div>
+          <span class="inline-chip"><AlertTriangle :size="13" /> {{ anomalies.length }} 项</span>
+        </header>
+        <div class="anomaly-grid">
+          <div v-for="(item, idx) in anomalies.slice(0, 8)" :key="`${item.deviceId}-${item.kind}-${idx}`" class="anomaly-card" :class="`is-${item.severity}`">
+            <AlertTriangle :size="15" />
+            <div>
+              <RouterLink :to="`/devices/${encodeURIComponent(item.deviceId)}`"><strong>{{ item.deviceId }}</strong></RouterLink>
+              <small>{{ item.message }}</small>
             </div>
-            <div class="category-breakdown__list">
-              <div v-for="project in projectUsage.slice(0, 6)" :key="project.key" class="category-breakdown__row">
-                <span class="category-breakdown__name">
-                  <i :style="{ backgroundColor: project.color }" />
-                  {{ project.name }}
-                </span>
-                <span class="tabular-nums">{{ formatDurationLong(project.totalTrackedMs) }}</span>
-                <strong class="tabular-nums">{{ usageShare(projectTotal, project.totalTrackedMs).toFixed(0) }}%</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- Full-Width Per-Device Comparison Leaderboard -->
+      <section class="data-section">
+        <header class="section-heading">
+          <div><span class="section-kicker">Leaderboard</span><h2>各设备横向对比（今日）</h2></div>
+          <RouterLink class="inline-chip" to="/reports">查看完整集群总结报告 →</RouterLink>
+        </header>
+        <div v-if="!leaderboard.length" class="empty-inline">暂无设备上报</div>
+        <div v-else class="fleet-table">
+          <div class="fleet-table__head">
+            <span>设备</span>
+            <span>状态</span>
+            <span>今日活跃</span>
+            <span>空闲 / 锁屏</span>
+            <span>专注分</span>
+            <span>切换/h</span>
+            <span>首要应用</span>
+            <span>首要域名</span>
+            <span>操作</span>
+          </div>
+          <div v-for="row in leaderboard" :key="row.deviceId" class="fleet-table__row">
+            <div class="live-device-cell">
+              <i class="live-dot" :class="`is-${stateKey(row.onlineState, row.recordingEnabled)}`" />
+              <div>
+                <strong>{{ row.deviceId }}</strong>
+                <small>{{ row.platform }}</small>
               </div>
             </div>
+            <span class="state-badge" :class="`is-${stateKey(row.onlineState, row.recordingEnabled)}`">
+              {{ stateLabel(row.onlineState, row.recordingEnabled) }}
+            </span>
+            <strong class="tabular-nums">{{ formatDurationLong(row.totalTrackedMs) }}</strong>
+            <span class="tabular-nums muted">{{ formatDurationLong(row.idleTrackedMs + row.lockedTrackedMs) }}</span>
+            <span class="tabular-nums">{{ row.focusScore }}</span>
+            <span class="tabular-nums">{{ row.switchesPerHour }}/h</span>
+            <span class="fleet-ellipsis">{{ row.topApp || "—" }}</span>
+            <span class="fleet-ellipsis blue">{{ row.topDomain || "—" }}</span>
+            <div class="live-actions-cell">
+              <RouterLink class="row-action" :to="`/devices/${encodeURIComponent(row.deviceId)}`" title="时间线"><History :size="13" /></RouterLink>
+              <RouterLink class="row-action" :to="`/devices/${encodeURIComponent(row.deviceId)}/analysis`" title="深度分析"><BarChart3 :size="13" /></RouterLink>
+            </div>
           </div>
-        </article>
+        </div>
       </section>
 
-      <section v-if="semanticUsage.length || rhythmSummary || topTransitions.length" class="analytics-trio">
-        <article v-if="semanticUsage.length" class="data-section">
-          <header class="section-heading">
-            <div><span class="section-kicker">Intent</span><h2>语义意图分布</h2></div>
-            <span>{{ semanticUsage.length }} 类</span>
-          </header>
-          <div class="category-breakdown">
-            <div class="category-breakdown__bar" aria-hidden="true">
-              <span
-                v-for="item in semanticUsage"
-                :key="item.key"
-                :style="{
-                  width: `${usageShare(semanticTotal, item.totalTrackedMs)}%`,
-                  backgroundColor: semanticPalette[item.key] || semanticPalette.other
-                }"
-              />
-            </div>
-            <div class="category-breakdown__list">
-              <div v-for="item in semanticUsage.slice(0, 6)" :key="item.key" class="category-breakdown__row">
-                <span class="category-breakdown__name">
-                  <i :style="{ backgroundColor: semanticPalette[item.key] || semanticPalette.other }" />
-                  {{ item.label }}
-                </span>
-                <span class="tabular-nums">{{ formatDurationLong(item.totalTrackedMs) }}</span>
-                <strong class="tabular-nums">{{ usageShare(semanticTotal, item.totalTrackedMs).toFixed(0) }}%</strong>
-              </div>
-            </div>
-          </div>
-        </article>
-
-        <article v-if="rhythmSummary" class="data-section">
-          <header class="section-heading">
-            <div><span class="section-kicker">Schedule</span><h2>作息与节奏摘要</h2></div>
-            <span>{{ rhythmSummary.activeDays }} 天活跃</span>
-          </header>
-          <div class="rhythm-grid">
-            <div>
-              <small>峰值时段</small>
-              <strong class="tabular-nums">{{ rhythmSummary.peakHour != null ? `${String(rhythmSummary.peakHour).padStart(2, '0')}:00` : '—' }}</strong>
-              <span class="tabular-nums">{{ formatDurationLong(rhythmSummary.peakHourMs) }}</span>
-            </div>
-            <div>
-              <small>日均活跃</small>
-              <strong class="tabular-nums">{{ formatDurationLong(rhythmSummary.avgDailyMs) }}</strong>
-              <span>{{ rhythmSummary.firstActiveLocal || '—' }} – {{ rhythmSummary.lastActiveLocal || '—' }}</span>
-            </div>
-            <div>
-              <small>工作日</small>
-              <strong class="tabular-nums">{{ formatDurationLong(rhythmSummary.weekdayMs) }}</strong>
-              <span class="tabular-nums">{{ usageShare(rhythmSummary.weekdayMs + rhythmSummary.weekendMs, rhythmSummary.weekdayMs).toFixed(0) }}%</span>
-            </div>
-            <div>
-              <small>周末</small>
-              <strong class="tabular-nums">{{ formatDurationLong(rhythmSummary.weekendMs) }}</strong>
-              <span class="tabular-nums">{{ usageShare(rhythmSummary.weekdayMs + rhythmSummary.weekendMs, rhythmSummary.weekendMs).toFixed(0) }}%</span>
-            </div>
-          </div>
-        </article>
-
-        <article v-if="topTransitions.length" class="data-section">
-          <header class="section-heading">
-            <div><span class="section-kicker">Flow</span><h2>高频切换路径</h2></div>
-            <span>Top {{ Math.min(6, topTransitions.length) }}</span>
-          </header>
-          <div class="transition-list">
-            <div v-for="edge in topTransitions.slice(0, 6)" :key="`${edge.fromApp}->${edge.toApp}`" class="transition-row">
-              <span class="transition-pair">
-                <strong>{{ edge.fromApp }}</strong>
-                <ArrowRight :size="13" />
-                <strong>{{ edge.toApp }}</strong>
-              </span>
-              <span class="inline-chip tabular-nums">{{ edge.count }} 次</span>
-            </div>
-          </div>
-        </article>
-      </section>
-
-      <section class="dashboard-grid">
+      <!-- Cluster Rhythm & Shared Reach Rollups -->
+      <section v-if="analysis && analysis.totalTrackedMs > 0" class="dashboard-grid">
         <article class="data-section is-wide">
           <header class="section-heading">
-            <div><span class="section-kicker">Rhythm</span><h2>24 小时活动分布</h2></div>
+            <div><span class="section-kicker">Cluster Rhythm</span><h2>集群 24 小时活动分布</h2></div>
             <span>本地时间</span>
           </header>
           <HourlyActivityChart :buckets="analysis.hourlyUsage" />
@@ -332,80 +228,50 @@ watch(() => props.refreshToken, () => void loadData(true));
 
         <article class="data-section">
           <header class="section-heading">
-            <div><span class="section-kicker">Categories</span><h2>活动分类</h2></div>
+            <div><span class="section-kicker">Categories</span><h2>集群活动分类</h2></div>
             <span>{{ analysis.categoryUsage.length }} 类</span>
           </header>
           <CategoryBreakdown :items="analysis.categoryUsage" :total="analysis.totalTrackedMs" />
         </article>
       </section>
 
-      <section v-if="analysis.dailyUsage.length > 1" class="data-section">
+      <section v-if="analysis && analysis.dailyUsage.length > 1" class="data-section">
         <header class="section-heading">
-          <div><span class="section-kicker">Trend</span><h2>逐日趋势</h2></div>
+          <div><span class="section-kicker">Trend</span><h2>集群逐日趋势</h2></div>
           <span>{{ analysis.dailyUsage.length }} 天</span>
         </header>
         <DailyTrend :items="analysis.dailyUsage" />
       </section>
 
-      <section class="dashboard-grid lower-grid">
-        <article class="data-section is-wide">
+      <section v-if="sharedApps.length || sharedDomains.length" class="dashboard-grid insight-grid">
+        <article class="data-section">
           <header class="section-heading">
-            <div><span class="section-kicker">Applications</span><h2>应用排行</h2></div>
-            <span>{{ topApps.length }} 个应用</span>
+            <div><span class="section-kicker">Shared Apps</span><h2>集群高频应用（含覆盖设备数）</h2></div>
           </header>
-          <div class="rank-list">
-            <button v-for="(app, index) in topApps" :key="app.key" type="button" class="rank-row" @click="selectedApp = app">
-              <span class="rank-row__index">{{ String(index + 1).padStart(2, "0") }}</span>
-              <span class="app-symbol">{{ app.label.slice(0, 1).toUpperCase() }}</span>
-              <span class="rank-row__main">
-                <strong>{{ app.label }}</strong>
-                <small>{{ app.windows.length }} 个窗口 / 标签 · {{ app.sessions }} 次进入</small>
-                <i><span :style="{ width: `${usageShare(analysis.totalTrackedMs, app.totalTrackedMs)}%` }" /></i>
-              </span>
-              <span class="rank-row__value">
-                <strong class="tabular-nums">{{ formatDurationLong(app.totalTrackedMs) }}</strong>
-                <small class="tabular-nums">{{ usageShare(analysis.totalTrackedMs, app.totalTrackedMs).toFixed(1) }}%</small>
-              </span>
-              <ArrowRight :size="16" class="rank-row__arrow" />
-            </button>
+          <div class="shared-list">
+            <div v-for="app in sharedApps.slice(0, 8)" :key="app.label" class="shared-row">
+              <strong>{{ app.label }}</strong>
+              <span class="inline-chip tabular-nums">{{ app.deviceCount }} 台</span>
+              <span class="tabular-nums muted">{{ formatDurationLong(app.totalTrackedMs) }}</span>
+              <strong class="tabular-nums">{{ usageShare(summary?.totalFleetMs ?? 1, app.totalTrackedMs).toFixed(0) }}%</strong>
+            </div>
           </div>
         </article>
 
         <article class="data-section">
           <header class="section-heading">
-            <div><span class="section-kicker">Devices</span><h2>在线设备</h2></div>
-            <RouterLink to="/live" class="inline-chip">实时监控 ({{ deviceRows.length }}) →</RouterLink>
+            <div><span class="section-kicker">Shared Domains</span><h2>集群高频域名（含覆盖设备数）</h2></div>
           </header>
-          <div class="device-list">
-            <article v-for="device in deviceRows" :key="device.deviceId" class="device-row">
-              <span class="device-row__icon"><Laptop2 :size="16" /></span>
-              <div>
-                <strong>{{ device.deviceId }}</strong>
-                <p class="device-row__status">{{ device.statusText }}</p>
-                <small>
-                  <i :class="{ 'is-live': device.fresh }" />
-                  {{ device.recording?.desiredEnabled === false ? "暂停" : device.recording?.appliedEnabled === device.recording?.desiredEnabled ? "采集中" : "等待同步" }}
-                  · {{ formatDurationLong(device.totalTrackedMs) }}
-                </small>
-              </div>
-              <div class="device-row__actions">
-                <RouterLink :to="`/devices/${encodeURIComponent(device.deviceId)}`" title="查看时间线">明细</RouterLink>
-                <RouterLink :to="`/devices/${encodeURIComponent(device.deviceId)}/analysis?range=${selectedRange}`" title="查看设备分析">分析</RouterLink>
-              </div>
-            </article>
-          </div>
-
-          <div v-if="topDomains.length" class="domain-summary">
-            <h3>主要域名</h3>
-            <div v-for="domain in topDomains.slice(0, 6)" :key="domain.key">
-              <span>{{ domain.label }}</span>
-              <strong class="tabular-nums">{{ formatDurationLong(domain.totalTrackedMs) }}</strong>
+          <div class="shared-list">
+            <div v-for="dom in sharedDomains.slice(0, 8)" :key="dom.label" class="shared-row">
+              <strong class="blue">{{ dom.label }}</strong>
+              <span class="inline-chip tabular-nums">{{ dom.deviceCount }} 台</span>
+              <span class="tabular-nums muted">{{ formatDurationLong(dom.totalTrackedMs) }}</span>
+              <strong class="tabular-nums">{{ (dom.share * 100).toFixed(0) }}%</strong>
             </div>
           </div>
         </article>
       </section>
     </template>
   </div>
-
-  <AppDetailDrawer :app="selectedApp" @close="selectedApp = null" />
 </template>

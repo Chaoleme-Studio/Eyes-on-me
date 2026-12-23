@@ -268,6 +268,13 @@ expect_jq "$conversation" '(.messages | length) == 2 and .messages[0].role == "u
 
 focus_json="$(curl -fsS -b "$COOKIE_JAR" --get --data-urlencode "date=$DAY" --data-urlencode "deviceId=acceptance-device" "$BASE_URL/api/focus")"
 expect_jq "$focus_json" '.totalTrackedMs > 0 and (.focusScore >= 0 and .focusScore <= 100)' 'focus metrics endpoint'
+fleet_live="$(curl -fsS -b "$COOKIE_JAR" --get --data-urlencode 'range=today' "$BASE_URL/api/fleet/live")"
+expect_jq "$fleet_live" '.summary.totalDevices >= 1 and (.devices | length) >= 1 and (.devices[0].liveSummary | length) > 0' 'fleet live wall endpoint'
+fleet_report="$(curl -fsS -b "$COOKIE_JAR" --get --data-urlencode "date=$DAY" "$BASE_URL/api/reports/fleet")"
+expect_jq "$fleet_report" '.executiveSummary.totalDevices >= 1 and .executiveSummary.totalFleetMs > 0 and (.markdown | startswith("# "))' 'fleet executive report endpoint'
+fleet_export="$(curl -fsS -b "$COOKIE_JAR" --get --data-urlencode "date=$DAY" "$BASE_URL/api/reports/fleet/export")"
+[[ "$fleet_export" == \#* ]] || fail 'fleet report markdown export'
+pass 'fleet report markdown export'
 projects_json="$(curl -fsS -b "$COOKIE_JAR" --get --data-urlencode "date=$DAY" "$BASE_URL/api/projects")"
 expect_jq "$projects_json" 'type == "array"' 'projects usage endpoint'
 MONTH_KEY="${DAY:0:7}"

@@ -1,11 +1,9 @@
 <script setup lang="ts">
 import {
+  AlertTriangle,
   BarChart3,
-  ChevronDown,
-  ChevronRight,
   CirclePause,
   CirclePlay,
-  ExternalLink,
   Globe2,
   History,
   Laptop2,
@@ -17,15 +15,10 @@ import {
 } from "@lucide/vue";
 import { computed, onActivated, onMounted, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
-import { fetchCurrent, fetchDevices, fetchTimeline, setDeviceRecording } from "../api";
-import {
-  activityHeadline,
-  activityUrl,
-  formatDateTime,
-  formatDuration,
-  isFreshActivity
-} from "../lib/activity";
-import type { ActivityEvent, DeviceOverview, TimelineItem } from "../types";
+import { fetchFleetLive, setDeviceRecording } from "../api";
+import DeviceMonitorDrawer from "../components/DeviceMonitorDrawer.vue";
+import { activityHeadline, activityUrl, formatDuration, formatDurationLong } from "../lib/activity";
+import type { AnalysisRange, FleetDeviceLive, FleetLiveResponse } from "../types";
 
 const props = defineProps<{
   connection: "connecting" | "live" | "closed";
@@ -33,111 +26,137 @@ const props = defineProps<{
   refreshToken: number;
 }>();
 
-type StatusFilter = "all" | "active" | "idle" | "locked" | "paused" | "offline";
+type StatusFilter = "all" | "online" | "idle" | "locked" | "paused" | "offline" | "anomaly";
+type Density = "compact" | "standard" | "detailed";
+type SortMode = "anomaly" | "recent" | "active" | "name";
 
-const devices = ref<DeviceOverview[]>([]);
-const recentEvents = ref<ActivityEvent[]>([]);
+const fleet = ref<FleetLiveResponse | null>(null);
 const loading = ref(true);
 const error = ref<string | null>(null);
 const searchQuery = ref("");
 const statusFilter = ref<StatusFilter>("all");
-const viewMode = ref<"table" | "grid">("table");
-const visibleDevices = ref(40);
-const visibleFeed = ref(30);
-const expandedDevice = ref<string | null>(null);
-const expandedHistory = ref<Record<string, TimelineItem[]>>({});
-const expandedLoading = ref<Record<string, boolean>>({});
+const sortMode = ref<SortMode>("anomaly");
+const selectedRange = ref<AnalysisRange>("today");
+const viewMode = ref<"wall" | "table">("wall");
+const density = ref<Density>(loadSavedDensity());
+const selectedDeviceId = ref<string | null>(null);
 const busyDevice = ref<string | null>(null);
+const visibleCount = ref(60);
 
 let hasMounted = false;
 
-function deviceState(item: DeviceOverview): Exclude<StatusFilter, "all"> {
-  if (!item.recording.desiredEnabled) return "paused";
-  if (!isFreshActivity(item.device, props.nowMs)) return "offline";
-  if (item.device.presence === "locked") return "locked";
-  if (item.device.presence === "idle") return "idle";
-  return "active";
+function loadSavedDensity(): Density {
+  try {
+    const v = localStorage.getItem("eom-wall-density");
+    if (v === "compact" || v === "standard" || v === "detailed") return v;
+  } catch {
+    // ignore storage errors
+  }
+  return "standard";
 }
 
-function stateLabel(state: Exclude<StatusFilter, "all">) {
-  switch (state) {
-    case "active": return "活跃";
+function setDensity(next: Density) {
+  density.value = next;
+  try {
+    localStorage.setItem("eom-wall-density", next);
+  } catch {
+    // ignore
+  }
+}
+
+function stateKey(d: FleetDeviceLive) {
+  return !d.recording.desiredEnabled ? "paused" : d.onlineState;
+}
+
+function stateLabel(d: FleetDeviceLive) {
+  if (!d.recording.desiredEnabled) return "已暂停";
+  switch (d.onlineState) {
+    case "online": return "活跃";
     case "idle": return "空闲";
     case "locked": return "锁屏";
-    case "paused": return "已暂停";
-    case "offline": return "离线";
+    default: return "离线";
   }
 }
 
 function relativeAgo(iso: string) {
-  const diffSec = Math.max(0, Math.floor((props.nowMs - new Date(iso).getTime()) / 1000));
-  if (diffSec < 60) return `${diffSec} 秒前`;
-  if (diffSec < 3600) return `${Math.floor(diffSec / 60)} 分钟前`;
-  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} 小时前`;
-  return `${Math.floor(diffSec / 86400)} 天前`;
+  const sec = Math.max(0, Math.floor((props.nowMs - new Date(iso).getTime()) / 1000));
+  if (sec < 60) return `${sec}s 前`;
+  if (sec < 3600) return `${Math.floor(sec / 60)}m 前`;
+  if (sec < 86400) return `${Math.floor(sec / 3600)}h 前`;
+  return `${Math.floor(sec / 86400)}d 前`;
 }
 
-function localDate() {
-  const now = new Date();
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+function fmtTime24(iso: string) {
+  return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
-const counts = computed(() => {
-  const c = { all: devices.value.length, active: 0, idle: 0, locked: 0, paused: 0, offline: 0 };
-  for (const d of devices.value) {
-    c[deviceState(d)] += 1;
+const summary = computed(() =>
+  fleet.value?.summary ?? {
+    totalDevices: 0,
+    onlineCount: 0,
+    idleCount: 0,
+    lockedCount: 0,
+    pausedCount: 0,
+    offlineCount: 0,
+    anomalyCount: 0,
+    totalTrackedMs: 0
   }
-  return c;
-});
+);
 
 const filteredDevices = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
-  const list = devices.value.filter((item) => {
-    const st = deviceState(item);
-    if (statusFilter.value !== "all" && st !== statusFilter.value) return false;
+  const list = (fleet.value?.devices ?? []).filter((d) => {
+    const st = stateKey(d);
+    if (statusFilter.value === "anomaly") {
+      if (!d.healthAlerts.length) return false;
+    } else if (statusFilter.value !== "all" && st !== statusFilter.value) {
+      return false;
+    }
     if (!q) return true;
     const hay = [
-      item.device.deviceId,
-      item.device.platform,
-      item.device.app.name,
-      item.device.windowTitle ?? "",
-      item.device.browser?.domain ?? "",
-      item.device.browser?.url ?? "",
-      item.latestStatus?.statusText ?? ""
+      d.deviceId,
+      d.agentName,
+      d.platform,
+      d.liveSummary,
+      d.currentActivity?.app.name ?? "",
+      d.currentActivity?.windowTitle ?? "",
+      d.currentActivity?.browser?.domain ?? "",
+      ...d.topApps.map((a) => a.name),
+      ...d.topTags.map((t) => t.label)
     ]
       .join(" ")
       .toLowerCase();
     return hay.includes(q);
   });
-  return list.sort((a, b) => {
-    const rank = { active: 0, idle: 1, locked: 2, paused: 3, offline: 4 };
-    const diff = rank[deviceState(a)] - rank[deviceState(b)];
-    if (diff !== 0) return diff;
-    return new Date(b.device.ts).getTime() - new Date(a.device.ts).getTime();
+
+  return [...list].sort((a, b) => {
+    if (sortMode.value === "name") return a.deviceId.localeCompare(b.deviceId);
+    if (sortMode.value === "active") return b.totalTrackedMs - a.totalTrackedMs;
+    if (sortMode.value === "recent") {
+      return new Date(b.lastSeen).getTime() - new Date(a.lastSeen).getTime();
+    }
+    // anomaly-first (default): alerts & active issues surface immediately
+    const score = (d: FleetDeviceLive) =>
+      d.healthAlerts.length * 10 + (d.onlineState === "online" ? 5 : 0);
+    return score(b) - score(a) || b.totalTrackedMs - a.totalTrackedMs;
   });
 });
 
-const shownDevices = computed(() => filteredDevices.value.slice(0, visibleDevices.value));
+const shownDevices = computed(() => filteredDevices.value.slice(0, visibleCount.value));
 
-const filteredFeed = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase();
-  const list = q
-    ? recentEvents.value.filter((ev) =>
-        [ev.deviceId, ev.app.name, ev.windowTitle ?? "", ev.browser?.domain ?? "", ev.browser?.url ?? ""]
-          .join(" ")
-          .toLowerCase()
-          .includes(q)
-      )
-    : recentEvents.value;
-  return list.slice(0, visibleFeed.value);
-});
+const selectedIndex = computed(() =>
+  selectedDeviceId.value
+    ? filteredDevices.value.findIndex((d) => d.deviceId === selectedDeviceId.value)
+    : -1
+);
+const selectedDevice = computed(() =>
+  selectedIndex.value >= 0 ? filteredDevices.value[selectedIndex.value] : null
+);
 
-async function loadData(force = false) {
-  if (!devices.value.length && !recentEvents.value.length) loading.value = true;
+async function loadData(showSpinner = false) {
+  if (showSpinner || !fleet.value) loading.value = true;
   try {
-    const [devRes, curRes] = await Promise.all([fetchDevices(force), fetchCurrent(force)]);
-    devices.value = devRes.devices;
-    recentEvents.value = curRes.recentActivities;
+    fleet.value = await fetchFleetLive(selectedRange.value);
     error.value = null;
   } catch (err) {
     error.value = err instanceof Error ? err.message : String(err);
@@ -146,28 +165,12 @@ async function loadData(force = false) {
   }
 }
 
-async function toggleExpand(deviceId: string) {
-  if (expandedDevice.value === deviceId) {
-    expandedDevice.value = null;
-    return;
-  }
-  expandedDevice.value = deviceId;
-  expandedLoading.value[deviceId] = true;
+async function toggleRecording(device: FleetDeviceLive) {
+  busyDevice.value = device.deviceId;
   try {
-    const res = await fetchTimeline({ date: localDate(), deviceId, limit: 12, offset: 0 });
-    expandedHistory.value[deviceId] = res.items;
-  } catch (err) {
-    error.value = err instanceof Error ? err.message : String(err);
-  } finally {
-    expandedLoading.value[deviceId] = false;
-  }
-}
-
-async function toggleRecording(item: DeviceOverview) {
-  busyDevice.value = item.device.deviceId;
-  try {
-    const next = await setDeviceRecording(item.device.deviceId, !item.recording.desiredEnabled);
-    item.recording = next;
+    const next = await setDeviceRecording(device.deviceId, !device.recording.desiredEnabled);
+    device.recording = next;
+    await loadData(false);
   } catch (err) {
     error.value = err instanceof Error ? err.message : String(err);
   } finally {
@@ -175,241 +178,317 @@ async function toggleRecording(item: DeviceOverview) {
   }
 }
 
+function stepDevice(delta: number) {
+  const next = selectedIndex.value + delta;
+  if (next >= 0 && next < filteredDevices.value.length) {
+    selectedDeviceId.value = filteredDevices.value[next].deviceId;
+  }
+}
+
+const appPalette = ["#059669", "#2563EB", "#7C3AED", "#D97706"];
+
 onMounted(() => {
   hasMounted = true;
-  void loadData();
+  void loadData(true);
 });
 onActivated(() => {
-  if (hasMounted) void loadData(true);
+  if (hasMounted) void loadData(false);
 });
-watch(() => props.refreshToken, () => void loadData(true));
+watch(selectedRange, () => void loadData(false));
+watch(() => props.refreshToken, () => void loadData(false));
 </script>
 
 <template>
-  <div class="page-stack">
+  <div class="page-stack wall-page">
     <header class="page-heading">
       <div>
-        <span class="section-kicker">Live Fleet Monitor</span>
-        <h1>实时监控</h1>
-        <p>实时查看每台设备正在访问的应用、窗口与网址，展开即可回看最近访问轨迹。</p>
+        <span class="section-kicker">Fleet Monitor Wall</span>
+        <h1>实时监控墙</h1>
+        <p>面向 50–100+ 设备的实时大屏：一眼看清每台设备正在看什么、实时摘要、Top 3 应用与主要标签，点击卡片展开详情。</p>
       </div>
       <div class="page-heading__tools">
         <span class="inline-chip">
           <Radio :size="13" />
-          {{ props.connection === "live" ? "SSE 实时推送中" : props.connection === "connecting" ? "连接中" : "已断开" }}
+          {{ props.connection === "live" ? "实时推送中" : props.connection === "connecting" ? "连接中" : "已断开" }}
         </span>
-        <button class="text-button" type="button" @click="loadData(true)">
+        <select v-model="selectedRange" class="wall-select" aria-label="统计窗口">
+          <option value="3h">最近 3 小时</option>
+          <option value="6h">最近 6 小时</option>
+          <option value="today">今日</option>
+          <option value="1d">最近 24 小时</option>
+        </select>
+        <button class="text-button" type="button" @click="loadData(false)">
           <RefreshCw :size="14" />刷新
         </button>
       </div>
     </header>
 
-    <section class="live-status-strip" aria-label="设备状态筛选">
+    <section class="live-status-strip is-seven" aria-label="集群状态筛选">
       <button type="button" :class="{ 'is-active': statusFilter === 'all' }" @click="statusFilter = 'all'">
-        <span>全部设备</span><strong class="tabular-nums">{{ counts.all }}</strong>
+        <span>全部</span><strong class="tabular-nums">{{ summary.totalDevices }}</strong>
       </button>
-      <button type="button" class="is-live" :class="{ 'is-active': statusFilter === 'active' }" @click="statusFilter = 'active'">
-        <span><i class="live-dot is-active" />活跃采集中</span><strong class="tabular-nums">{{ counts.active }}</strong>
+      <button type="button" :class="{ 'is-active': statusFilter === 'online' }" @click="statusFilter = 'online'">
+        <span><i class="live-dot is-online" />活跃</span><strong class="tabular-nums">{{ summary.onlineCount }}</strong>
       </button>
       <button type="button" :class="{ 'is-active': statusFilter === 'idle' }" @click="statusFilter = 'idle'">
-        <span><i class="live-dot is-idle" />空闲</span><strong class="tabular-nums">{{ counts.idle }}</strong>
+        <span><i class="live-dot is-idle" />空闲</span><strong class="tabular-nums">{{ summary.idleCount }}</strong>
       </button>
       <button type="button" :class="{ 'is-active': statusFilter === 'locked' }" @click="statusFilter = 'locked'">
-        <span><i class="live-dot is-locked" />锁屏</span><strong class="tabular-nums">{{ counts.locked }}</strong>
+        <span><i class="live-dot is-locked" />锁屏</span><strong class="tabular-nums">{{ summary.lockedCount }}</strong>
       </button>
       <button type="button" :class="{ 'is-active': statusFilter === 'paused' }" @click="statusFilter = 'paused'">
-        <span><i class="live-dot is-paused" />已暂停</span><strong class="tabular-nums">{{ counts.paused }}</strong>
+        <span><i class="live-dot is-paused" />已暂停</span><strong class="tabular-nums">{{ summary.pausedCount }}</strong>
       </button>
       <button type="button" :class="{ 'is-active': statusFilter === 'offline' }" @click="statusFilter = 'offline'">
-        <span><i class="live-dot is-offline" />离线</span><strong class="tabular-nums">{{ counts.offline }}</strong>
+        <span><i class="live-dot is-offline" />离线</span><strong class="tabular-nums">{{ summary.offlineCount }}</strong>
+      </button>
+      <button type="button" class="is-anomaly-pill" :class="{ 'is-active': statusFilter === 'anomaly' }" @click="statusFilter = 'anomaly'">
+        <span><AlertTriangle :size="13" />异常</span><strong class="tabular-nums">{{ summary.anomalyCount }}</strong>
       </button>
     </section>
 
     <div class="live-toolbar">
       <div class="activity-search">
         <Search :size="15" />
-        <input v-model="searchQuery" type="search" placeholder="搜索设备名、应用、窗口标题或域名 / URL..." />
+        <input v-model="searchQuery" type="search" placeholder="搜索设备、应用、窗口标题、域名或标签..." />
       </div>
-      <div class="range-control">
-        <button class="range-control__option" :class="{ 'is-active': viewMode === 'table' }" type="button" @click="viewMode = 'table'">
-          <List :size="14" />
-        </button>
-        <button class="range-control__option" :class="{ 'is-active': viewMode === 'grid' }" type="button" @click="viewMode = 'grid'">
-          <LayoutGrid :size="14" />
-        </button>
+
+      <div class="wall-controls">
+        <select v-model="sortMode" class="wall-select" aria-label="排序方式">
+          <option value="anomaly">异常/活跃优先</option>
+          <option value="recent">最近上报</option>
+          <option value="active">今日活跃最高</option>
+          <option value="name">设备名排序</option>
+        </select>
+
+        <div v-if="viewMode === 'wall'" class="range-control" role="tablist" aria-label="卡片信息密度">
+          <button class="range-control__option" :class="{ 'is-active': density === 'compact' }" type="button" @click="setDensity('compact')">精简</button>
+          <button class="range-control__option" :class="{ 'is-active': density === 'standard' }" type="button" @click="setDensity('standard')">标准</button>
+          <button class="range-control__option" :class="{ 'is-active': density === 'detailed' }" type="button" @click="setDensity('detailed')">详尽</button>
+        </div>
+
+        <div class="range-control" role="tablist" aria-label="视图切换">
+          <button class="range-control__option" :class="{ 'is-active': viewMode === 'wall' }" type="button" title="监控墙卡片" @click="viewMode = 'wall'">
+            <LayoutGrid :size="14" />
+          </button>
+          <button class="range-control__option" :class="{ 'is-active': viewMode === 'table' }" type="button" title="紧凑表格" @click="viewMode = 'table'">
+            <List :size="14" />
+          </button>
+        </div>
       </div>
     </div>
 
     <p v-if="error" class="inline-error">{{ error }}</p>
-    <div v-if="loading" class="state-view"><span class="spinner" /> 正在同步设备实时状态</div>
+    <div v-if="loading" class="state-view"><span class="spinner" /> 正在同步集群实时状态</div>
     <div v-else-if="!filteredDevices.length" class="state-view">
       <Laptop2 :size="24" />
-      <strong>暂无匹配的设备</strong>
-      <span>采集端或嵌入式 SDK 上报后，这里会实时显示每台设备的当前画面与历史访问。</span>
+      <strong>暂无匹配设备</strong>
+      <span>采集端或嵌入式 SDK 上报后，此处会实时显示全部监控卡片。</span>
     </div>
 
-    <template v-else>
-      <section v-if="viewMode === 'table'" class="data-section live-table-section">
-        <header class="section-heading">
-          <div><span class="section-kicker">Devices</span><h2>设备实时状态</h2></div>
-          <span class="tabular-nums">显示 {{ shownDevices.length }} / {{ filteredDevices.length }} 台</span>
-        </header>
+    <!-- Monitor Wall Card Grid (Default) -->
+    <template v-else-if="viewMode === 'wall'">
+      <section class="monitor-wall" :class="`is-${density}`" aria-label="设备实时监控卡片">
+        <article
+          v-for="device in shownDevices"
+          :key="device.deviceId"
+          class="wall-card"
+          :class="[`is-${stateKey(device)}`, { 'is-selected': selectedDeviceId === device.deviceId }]"
+          tabindex="0"
+          role="button"
+          :aria-pressed="selectedDeviceId === device.deviceId"
+          @click="selectedDeviceId = device.deviceId"
+          @keydown.enter.prevent="selectedDeviceId = device.deviceId"
+          @keydown.space.prevent="selectedDeviceId = device.deviceId"
+        >
+          <!-- Card Header -->
+          <header class="wall-card__head">
+            <div class="wall-card__id">
+              <i class="live-dot" :class="`is-${stateKey(device)}`" />
+              <strong>{{ device.deviceId }}</strong>
+              <AlertTriangle v-if="device.healthAlerts.length && stateKey(device) !== 'paused'" :size="13" class="wall-warn-icon" />
+            </div>
+            <div class="wall-card__meta">
+              <span class="state-badge" :class="`is-${stateKey(device)}`">{{ stateLabel(device) }}</span>
+              <time class="tabular-nums">{{ relativeAgo(device.lastSeen) }}</time>
+            </div>
+          </header>
 
-        <div class="live-table">
-          <div class="live-table__head">
-            <span />
-            <span>设备</span>
-            <span>当前应用</span>
-            <span>正在访问的窗口 / 网址</span>
-            <span>状态</span>
-            <span>最近上报</span>
-            <span>操作</span>
-          </div>
-
-          <template v-for="item in shownDevices" :key="item.device.deviceId">
-            <div class="live-table__row" :class="{ 'is-expanded': expandedDevice === item.device.deviceId }">
-              <button
-                class="live-expand-btn"
-                type="button"
-                :aria-label="expandedDevice === item.device.deviceId ? '收起历史' : '展开最近访问'"
-                @click="toggleExpand(item.device.deviceId)"
-              >
-                <ChevronDown v-if="expandedDevice === item.device.deviceId" :size="15" />
-                <ChevronRight v-else :size="15" />
-              </button>
-
-              <div class="live-device-cell">
-                <i class="live-dot" :class="`is-${deviceState(item)}`" />
-                <div>
-                  <strong>{{ item.device.deviceId }}</strong>
-                  <small>{{ item.device.platform }}</small>
-                </div>
-              </div>
-
-              <div class="live-app-cell">
-                <strong>{{ item.device.app.name }}</strong>
-              </div>
-
-              <div class="live-target-cell">
-                <span class="live-target-title">{{ activityHeadline(item.device) }}</span>
+          <!-- Current Activity -->
+          <div class="wall-card__now">
+            <span class="wall-card__glyph">
+              {{ (device.currentActivity?.app.name || device.deviceId).slice(0, 1).toUpperCase() }}
+            </span>
+            <div class="wall-card__now-text">
+              <strong>{{ device.currentActivity ? activityHeadline(device.currentActivity) : "暂无活动" }}</strong>
+              <div v-if="density !== 'compact'" class="wall-card__sub">
+                <span>{{ device.currentActivity?.app.name || device.platform }}</span>
                 <a
-                  v-if="activityUrl(item.device)"
-                  class="live-url"
-                  :href="activityUrl(item.device)!"
+                  v-if="device.currentActivity && activityUrl(device.currentActivity)"
+                  class="wall-domain-link"
+                  :href="activityUrl(device.currentActivity)!"
                   target="_blank"
                   rel="noreferrer"
+                  @click.stop
                 >
-                  <Globe2 :size="11" /> {{ item.device.browser?.domain || activityUrl(item.device) }}
+                  <Globe2 :size="11" />{{ device.currentActivity.browser?.domain || "链接" }}
                 </a>
               </div>
-
-              <div>
-                <span class="state-badge" :class="`is-${deviceState(item)}`">{{ stateLabel(deviceState(item)) }}</span>
-              </div>
-
-              <div class="live-time-cell tabular-nums">
-                <span>{{ relativeAgo(item.device.ts) }}</span>
-              </div>
-
-              <div class="live-actions-cell">
-                <RouterLink :to="`/devices/${encodeURIComponent(item.device.deviceId)}`" class="row-action" title="完整历史与截图">
-                  <History :size="14" />历史
-                </RouterLink>
-                <RouterLink :to="`/devices/${encodeURIComponent(item.device.deviceId)}/analysis`" class="row-action" title="单设备分析">
-                  <BarChart3 :size="14" />
-                </RouterLink>
-                <button
-                  class="row-action"
-                  type="button"
-                  :disabled="busyDevice === item.device.deviceId"
-                  :title="item.recording.desiredEnabled ? '暂停采集' : '恢复采集'"
-                  @click="toggleRecording(item)"
-                >
-                  <CirclePause v-if="item.recording.desiredEnabled" :size="14" />
-                  <CirclePlay v-else :size="14" />
-                </button>
-              </div>
             </div>
-
-            <div v-if="expandedDevice === item.device.deviceId" class="live-drawer-row">
-              <div v-if="expandedLoading[item.device.deviceId]" class="empty-inline">正在加载最近访问...</div>
-              <div v-else-if="!(expandedHistory[item.device.deviceId]?.length)" class="empty-inline">今日暂无更多记录</div>
-              <div v-else class="live-history-list">
-                <div v-for="hist in expandedHistory[item.device.deviceId]" :key="hist.activity.eventId" class="live-history-item">
-                  <time class="tabular-nums">{{ formatDateTime(hist.activity.ts) }}</time>
-                  <span class="inline-chip">{{ hist.activity.app.name }}</span>
-                  <span class="live-history-title">{{ activityHeadline(hist.activity) }}</span>
-                  <span class="tabular-nums muted">{{ formatDuration(hist.durationMs) }}</span>
-                </div>
-                <RouterLink class="live-history-more" :to="`/devices/${encodeURIComponent(item.device.deviceId)}`">
-                  查看该设备全部时间线、截图与 OCR <ExternalLink :size="12" />
-                </RouterLink>
-              </div>
-            </div>
-          </template>
-        </div>
-
-        <div v-if="filteredDevices.length > shownDevices.length" class="load-more-row">
-          <button class="text-button" type="button" @click="visibleDevices += 40">
-            加载更多设备（剩余 {{ filteredDevices.length - shownDevices.length }} 台）
-          </button>
-        </div>
-      </section>
-
-      <section v-else class="live-card-grid">
-        <article v-for="item in shownDevices" :key="item.device.deviceId" class="data-section live-device-card">
-          <div class="live-device-card__head">
-            <div class="live-device-cell">
-              <i class="live-dot" :class="`is-${deviceState(item)}`" />
-              <div>
-                <strong>{{ item.device.deviceId }}</strong>
-                <small>{{ item.device.platform }} · {{ relativeAgo(item.device.ts) }}</small>
-              </div>
-            </div>
-            <span class="state-badge" :class="`is-${deviceState(item)}`">{{ stateLabel(deviceState(item)) }}</span>
           </div>
-          <div class="live-device-card__body">
-            <small>{{ item.device.app.name }}</small>
-            <strong>{{ activityHeadline(item.device) }}</strong>
-            <span v-if="item.device.browser?.domain" class="live-url">
-              <Globe2 :size="11" /> {{ item.device.browser.domain }}
+
+          <!-- Real-time Summary -->
+          <p class="wall-card__summary" :class="{ 'is-single': density === 'compact' }">
+            {{ device.liveSummary }}
+          </p>
+
+          <!-- Optional mini screenshot in Detailed mode -->
+          <div v-if="density === 'detailed' && device.latestScreenshot" class="wall-card__shot">
+            <img :src="device.latestScreenshot.thumbnailUrl" alt="最新截图" loading="lazy" />
+          </div>
+
+          <!-- Top 3 Apps -->
+          <div v-if="device.topApps.length" class="wall-card__apps">
+            <template v-if="density === 'compact'">
+              <div class="wall-app-chips">
+                <span v-for="app in device.topApps" :key="app.name" class="wall-app-chip tabular-nums">
+                  {{ app.name }} {{ Math.round(app.share * 100) }}%
+                </span>
+              </div>
+            </template>
+            <template v-else-if="density === 'standard'">
+              <div class="wall-stack-bar" aria-hidden="true">
+                <span
+                  v-for="(app, idx) in device.topApps"
+                  :key="app.name"
+                  :style="{ width: `${Math.max(4, app.share * 100)}%`, backgroundColor: appPalette[idx % appPalette.length] }"
+                />
+              </div>
+              <div class="wall-app-legend">
+                <span v-for="(app, idx) in device.topApps" :key="app.name" class="tabular-nums">
+                  <i :style="{ backgroundColor: appPalette[idx % appPalette.length] }" />
+                  <b>{{ app.name }}</b> {{ formatDuration(app.totalTrackedMs) }}
+                </span>
+              </div>
+            </template>
+            <template v-else>
+              <div class="wall-app-bars">
+                <div v-for="(app, idx) in device.topApps" :key="app.name" class="wall-app-bar-row">
+                  <span class="wall-app-name">{{ app.name }}</span>
+                  <i class="wall-app-track">
+                    <span :style="{ width: `${Math.max(4, app.share * 100)}%`, backgroundColor: appPalette[idx % appPalette.length] }" />
+                  </i>
+                  <strong class="tabular-nums">{{ formatDuration(app.totalTrackedMs) }}</strong>
+                  <small class="tabular-nums">{{ Math.round(app.share * 100) }}%</small>
+                </div>
+              </div>
+            </template>
+          </div>
+
+          <!-- 3 Tags -->
+          <div v-if="device.topTags.length" class="wall-tags">
+            <span v-for="tag in device.topTags" :key="`${tag.kind}-${tag.label}`" class="wall-tag">
+              <i :style="{ backgroundColor: tag.color }" />
+              <strong>{{ tag.label }}</strong>
             </span>
           </div>
-          <div class="live-device-card__foot">
-            <RouterLink :to="`/devices/${encodeURIComponent(item.device.deviceId)}`" class="text-button">
-              <History :size="13" />历史轨迹
-            </RouterLink>
-            <RouterLink :to="`/devices/${encodeURIComponent(item.device.deviceId)}/analysis`" class="text-button">
-              <BarChart3 :size="13" />分析
-            </RouterLink>
+
+          <!-- Detailed mode mini ticker of recent visits -->
+          <div v-if="density === 'detailed' && device.recentActivities.length" class="wall-ticker">
+            <div v-for="ev in device.recentActivities.slice(0, 3)" :key="ev.eventId" class="wall-ticker__row">
+              <time class="tabular-nums">{{ fmtTime24(ev.ts) }}</time>
+              <span>{{ ev.appName }} · {{ ev.title }}</span>
+            </div>
           </div>
+
+          <!-- Footer -->
+          <footer v-if="density !== 'compact'" class="wall-card__foot">
+            <div class="wall-card__stats tabular-nums">
+              <span>活跃 <b>{{ formatDurationLong(device.totalTrackedMs) }}</b></span>
+              <span>切换 <b>{{ device.switchesPerHour }}/h</b></span>
+              <span v-if="density === 'detailed'">专注 <b>{{ device.focusScore }}</b></span>
+            </div>
+            <div class="wall-card__actions" @click.stop>
+              <button
+                class="wall-mini-btn"
+                type="button"
+                :disabled="busyDevice === device.deviceId"
+                :title="device.recording.desiredEnabled ? '暂停采集' : '恢复采集'"
+                @click="toggleRecording(device)"
+              >
+                <CirclePause v-if="device.recording.desiredEnabled" :size="13" />
+                <CirclePlay v-else :size="13" />
+              </button>
+              <RouterLink class="wall-mini-btn" :to="`/devices/${encodeURIComponent(device.deviceId)}`" title="完整时间线">
+                <History :size="13" />
+              </RouterLink>
+              <RouterLink class="wall-mini-btn" :to="`/devices/${encodeURIComponent(device.deviceId)}/analysis`" title="设备分析">
+                <BarChart3 :size="13" />
+              </RouterLink>
+            </div>
+          </footer>
         </article>
       </section>
 
-      <section class="data-section">
-        <header class="section-heading">
-          <div><span class="section-kicker">Stream</span><h2>实时抓取动态流</h2></div>
-          <span class="tabular-nums">最新 {{ filteredFeed.length }} 条切换记录</span>
-        </header>
-
-        <div v-if="!filteredFeed.length" class="empty-inline">暂无实时切换记录</div>
-        <div v-else class="live-feed">
-          <div v-for="ev in filteredFeed" :key="ev.eventId" class="live-feed-row">
-            <time class="tabular-nums">{{ formatDateTime(ev.ts) }}</time>
-            <RouterLink class="live-feed-device" :to="`/devices/${encodeURIComponent(ev.deviceId)}`">
-              {{ ev.deviceId }}
-            </RouterLink>
-            <span class="inline-chip">{{ ev.app.name }}</span>
-            <span class="live-feed-title">{{ activityHeadline(ev) }}</span>
-            <span v-if="ev.browser?.domain" class="live-feed-domain">{{ ev.browser.domain }}</span>
-          </div>
-        </div>
-        <div v-if="recentEvents.length > visibleFeed" class="load-more-row">
-          <button class="text-button" type="button" @click="visibleFeed += 30">
-            加载更早动态
-          </button>
-        </div>
-      </section>
+      <div v-if="filteredDevices.length > shownDevices.length" class="load-more-row">
+        <button class="text-button" type="button" @click="visibleCount += 60">
+          加载更多设备（剩余 {{ filteredDevices.length - shownDevices.length }} 台）
+        </button>
+      </div>
     </template>
+
+    <!-- Secondary Bulk Table View (Row click opens the same Slide-Over Inspector) -->
+    <section v-else class="data-section">
+      <header class="section-heading">
+        <div><span class="section-kicker">Fleet Table</span><h2>设备列表</h2></div>
+        <span class="tabular-nums">显示 {{ shownDevices.length }} / {{ filteredDevices.length }} 台</span>
+      </header>
+      <div class="live-table is-clean">
+        <div class="live-table__head">
+          <span>设备</span>
+          <span>当前访问</span>
+          <span>实时摘要</span>
+          <span>今日活跃</span>
+          <span>状态</span>
+          <span>上报</span>
+        </div>
+        <button
+          v-for="device in shownDevices"
+          :key="device.deviceId"
+          type="button"
+          class="live-table__row is-clickable"
+          @click="selectedDeviceId = device.deviceId"
+        >
+          <div class="live-device-cell">
+            <i class="live-dot" :class="`is-${stateKey(device)}`" />
+            <div>
+              <strong>{{ device.deviceId }}</strong>
+              <small>{{ device.platform }}</small>
+            </div>
+          </div>
+          <div class="live-target-cell">
+            <span class="live-target-title">{{ device.currentActivity?.app.name || "—" }} · {{ device.currentActivity ? activityHeadline(device.currentActivity) : "—" }}</span>
+          </div>
+          <div class="live-target-cell">
+            <span class="live-target-title muted">{{ device.liveSummary }}</span>
+          </div>
+          <strong class="tabular-nums">{{ formatDurationLong(device.totalTrackedMs) }}</strong>
+          <span class="state-badge" :class="`is-${stateKey(device)}`">{{ stateLabel(device) }}</span>
+          <span class="live-time-cell tabular-nums">{{ relativeAgo(device.lastSeen) }}</span>
+        </button>
+      </div>
+    </section>
+
+    <DeviceMonitorDrawer
+      :device="selectedDevice"
+      :now-ms="props.nowMs"
+      :has-prev="selectedIndex > 0"
+      :has-next="selectedIndex >= 0 && selectedIndex < filteredDevices.length - 1"
+      :busy="Boolean(selectedDevice && busyDevice === selectedDevice.deviceId)"
+      @close="selectedDeviceId = null"
+      @prev="stepDevice(-1)"
+      @next="stepDevice(1)"
+      @toggle-recording="toggleRecording"
+    />
   </div>
 </template>

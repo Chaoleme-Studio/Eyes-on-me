@@ -148,18 +148,18 @@ onBeforeUnmount(() => {
       </div>
 
       <nav class="app-nav" aria-label="主导航">
-        <span class="nav-group-label">监控</span>
-        <RouterLink to="/"><MonitorDot :size="16" /><span>活动概览</span></RouterLink>
-        <RouterLink to="/live"><Radio :size="16" /><span>实时监控</span></RouterLink>
-        <RouterLink to="/media"><FileImage :size="16" /><span>采集诊断</span></RouterLink>
+        <span class="nav-group-label">监控中心</span>
+        <RouterLink to="/live"><Radio :size="16" /><span>实时监控墙</span></RouterLink>
+        <RouterLink to="/"><MonitorDot :size="16" /><span>集群概览</span></RouterLink>
+        <RouterLink to="/media"><FileImage :size="16" /><span>异常与诊断</span></RouterLink>
 
-        <span class="nav-group-label">回顾</span>
-        <RouterLink to="/reports"><FileText :size="16" /><span>日报与复盘</span></RouterLink>
+        <span class="nav-group-label">报告与策略</span>
+        <RouterLink to="/reports"><FileText :size="16" /><span>集群与日报</span></RouterLink>
+        <RouterLink to="/settings"><Settings :size="16" /><span>规则与备份</span></RouterLink>
+
+        <span class="nav-group-label">个人工具</span>
         <RouterLink to="/memory"><Brain :size="16" /><span>语义记忆</span></RouterLink>
         <RouterLink to="/assistant"><Bot :size="16" /><span>回顾助手</span></RouterLink>
-
-        <span class="nav-group-label">系统</span>
-        <RouterLink to="/settings"><Settings :size="16" /><span>规则与备份</span></RouterLink>
       </nav>
 
       <div class="sidebar-footer">

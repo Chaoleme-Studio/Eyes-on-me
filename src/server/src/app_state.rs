@@ -44,7 +44,7 @@ impl AnalysisRange {
         }
     }
 
-    fn window_start(self, now: OffsetDateTime) -> Option<OffsetDateTime> {
+    pub(crate) fn window_start(self, now: OffsetDateTime) -> Option<OffsetDateTime> {
         self.window_start_with_offset(now, UtcOffset::current_local_offset().ok())
     }
 
@@ -101,6 +101,7 @@ pub struct AppState {
     ai: Option<crate::config::AiConfig>,
     remote_storage: Option<crate::config::RemoteStorageConfig>,
     capture_policy: Arc<RwLock<eyes_on_me_shared::CapturePolicy>>,
+    last_heartbeat_at: Arc<RwLock<HashMap<String, OffsetDateTime>>>,
 }
 
 impl AppState {
@@ -135,7 +136,29 @@ impl AppState {
             ai: config.ai.clone(),
             remote_storage: config.remote_storage.clone(),
             capture_policy: Arc::new(RwLock::new(eyes_on_me_shared::CapturePolicy::default())),
+            last_heartbeat_at: Arc::new(RwLock::new(HashMap::new())),
         }
+    }
+
+    pub fn all_last_heartbeats(&self) -> HashMap<String, OffsetDateTime> {
+        self.last_heartbeat_at
+            .read()
+            .expect("heartbeat map lock poisoned")
+            .clone()
+    }
+
+    fn record_device_heartbeat(&self, device_id: &str, ts: OffsetDateTime) {
+        let mut map = self
+            .last_heartbeat_at
+            .write()
+            .expect("heartbeat map lock poisoned");
+        map.entry(device_id.to_string())
+            .and_modify(|cur| {
+                if ts > *cur {
+                    *cur = ts;
+                }
+            })
+            .or_insert(ts);
     }
 
     pub fn capture_policy(&self) -> eyes_on_me_shared::CapturePolicy {
@@ -261,6 +284,9 @@ impl AppState {
     }
 
     pub async fn upsert_activity(&self, event: ActivityEvent) -> anyhow::Result<()> {
+        // Always refresh per-device in-memory liveness even when heartbeats are coalesced,
+        // so quiet devices staying on the same app never falsely appear offline.
+        self.record_device_heartbeat(&event.device_id, event.ts);
         let policy = self.capture_policy();
         let should_coalesce = policy.coalesce_heartbeats
             && matches!(event.kind, eyes_on_me_shared::ActivityKind::ActivitySample)
@@ -306,6 +332,7 @@ impl AppState {
     }
 
     pub async fn update_status(&self, status: DeviceStatus) -> anyhow::Result<()> {
+        self.record_device_heartbeat(&status.device_id, status.ts);
         crate::db::persist_status(&self.pool, &status).await?;
         let snapshot = {
             let mut guard = self.inner.write().expect("snapshot lock poisoned");
@@ -590,7 +617,9 @@ fn upsert_device(devices: &[ActivityEvent], event: &ActivityEvent) -> Vec<Activi
         .iter_mut()
         .find(|item| item.device_id == event.device_id)
     {
-        *existing = event.clone();
+        if event.ts >= existing.ts {
+            *existing = event.clone();
+        }
     } else {
         next.push(event.clone());
     }

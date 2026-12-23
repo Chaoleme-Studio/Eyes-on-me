@@ -82,6 +82,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/agent/diagnostics", get(get_agent_diagnostics))
         .route("/api/export/activities", get(export_activities))
         .route("/api/analysis", get(get_analysis_overview))
+        .route("/api/fleet/live", get(get_fleet_live))
         .route(
             "/api/devices/{device_id}/analysis",
             get(get_device_analysis),
@@ -98,6 +99,8 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/settings/review/import", post(import_review_settings))
         .route("/api/stream", get(stream))
         .route("/api/reports", get(list_reports))
+        .route("/api/reports/fleet", get(get_fleet_report))
+        .route("/api/reports/fleet/export", get(export_fleet_report))
         .route("/api/reports/export", get(export_report_range))
         .route("/api/reports/{date}", get(get_report).put(put_report))
         .route("/api/reports/{date}/generate", post(generate_report))
@@ -1213,6 +1216,70 @@ async fn reindex_memory(
         crate::memory::reindex(&state).await
     };
     result.map(Json).map_err(internal_error)
+}
+
+async fn get_fleet_live(
+    Query(query): Query<AnalysisQuery>,
+    State(state): State<Arc<AppState>>,
+) -> Result<Json<eyes_on_me_shared::FleetLiveResponse>, StatusCode> {
+    let range = crate::app_state::AnalysisRange::from_query(query.range.as_deref())
+        .ok_or(StatusCode::BAD_REQUEST)?;
+    crate::fleet::load_fleet_live(&state, range)
+        .await
+        .map(Json)
+        .map_err(internal_error)
+}
+
+async fn get_fleet_report(
+    Query(query): Query<TimelineQuery>,
+    State(state): State<Arc<AppState>>,
+) -> Result<Json<eyes_on_me_shared::FleetReportResponse>, StatusCode> {
+    let (start, end) = resolve_time_range(
+        query.date.as_deref(),
+        query.start.as_deref(),
+        query.end.as_deref(),
+    )
+    .map_err(|_| StatusCode::BAD_REQUEST)?;
+    let label = query
+        .date
+        .clone()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| format!("{} ~ {}", start.date(), end.date()));
+    crate::fleet::generate_fleet_report(&state, start, end, label)
+        .await
+        .map(Json)
+        .map_err(internal_error)
+}
+
+async fn export_fleet_report(
+    Query(query): Query<TimelineQuery>,
+    State(state): State<Arc<AppState>>,
+) -> Result<Response, StatusCode> {
+    let (start, end) = resolve_time_range(
+        query.date.as_deref(),
+        query.start.as_deref(),
+        query.end.as_deref(),
+    )
+    .map_err(|_| StatusCode::BAD_REQUEST)?;
+    let label = query
+        .date
+        .clone()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| format!("{}-to-{}", start.date(), end.date()));
+    let report = crate::fleet::generate_fleet_report(&state, start, end, label.clone())
+        .await
+        .map_err(internal_error)?;
+    let mut response = report.markdown.into_response();
+    response.headers_mut().insert(
+        CONTENT_TYPE,
+        HeaderValue::from_static("text/markdown; charset=utf-8"),
+    );
+    if let Ok(val) = HeaderValue::from_str(&format!(
+        "attachment; filename=\"eyes-on-me-fleet-{label}.md\""
+    )) {
+        response.headers_mut().insert(CONTENT_DISPOSITION, val);
+    }
+    Ok(response)
 }
 
 async fn get_focus_metrics(

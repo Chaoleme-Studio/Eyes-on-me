@@ -3,6 +3,7 @@ mod assistant;
 mod auth;
 mod config;
 mod db;
+mod fleet;
 mod governance;
 mod media;
 mod memory;

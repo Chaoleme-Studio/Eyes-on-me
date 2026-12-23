@@ -31,7 +31,9 @@ import type {
   PeriodReview,
   ReviewGranularity,
   GitRepoSummary,
-  BackupResult
+  BackupResult,
+  FleetLiveResponse,
+  FleetReportResponse
 } from "./types";
 import { DEFAULT_ANALYSIS_RANGE } from "./lib/analysis-range";
 
@@ -451,4 +453,13 @@ export async function fetchGitCommits(date: string): Promise<GitRepoSummary[]> {
 
 export async function createDatabaseBackup(): Promise<BackupResult> {
   return fetchJson<BackupResult>("/api/backup", { method: "POST" });
+}
+
+export async function fetchFleetLive(range: AnalysisRange = "today"): Promise<FleetLiveResponse> {
+  return fetchJson<FleetLiveResponse>(`/api/fleet/live?range=${encodeURIComponent(range)}`);
+}
+
+export async function fetchFleetReport(date?: string): Promise<FleetReportResponse> {
+  const qs = date ? `?date=${encodeURIComponent(date)}` : "";
+  return fetchJson<FleetReportResponse>(`/api/reports/fleet${qs}`);
 }

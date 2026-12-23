@@ -3,6 +3,7 @@ import { CalendarRange, Download, FileText, GitCommitHorizontal, RefreshCw, Save
 import { computed, onActivated, onMounted, ref } from "vue";
 import {
   fetchDailyReport,
+  fetchFleetReport,
   fetchGitCommits,
   fetchPeriodReview,
   fetchReports,
@@ -10,11 +11,20 @@ import {
   saveDailyReport
 } from "../api";
 import { formatDurationLong } from "../lib/activity";
-import type { DailyReport, GitRepoSummary, PeriodReview, ReviewGranularity } from "../types";
+import type {
+  DailyReport,
+  FleetReportResponse,
+  GitRepoSummary,
+  PeriodReview,
+  ReviewGranularity
+} from "../types";
 
-type ActiveTab = "daily" | "period" | "git";
+type ActiveTab = "fleet" | "daily" | "period" | "git";
 
-const tab = ref<ActiveTab>("daily");
+const tab = ref<ActiveTab>("fleet");
+const fleetDate = ref(localDate());
+const fleetReport = ref<FleetReportResponse | null>(null);
+const fleetLoading = ref(false);
 const date = ref(localDate());
 const report = ref<Awaited<ReturnType<typeof fetchDailyReport>>>(null);
 const content = ref("");
@@ -140,8 +150,21 @@ function openReport(item: DailyReport) {
   void load();
 }
 
+async function loadFleet() {
+  fleetLoading.value = true;
+  try {
+    fleetReport.value = await fetchFleetReport(fleetDate.value);
+    error.value = null;
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : String(err);
+  } finally {
+    fleetLoading.value = false;
+  }
+}
+
 function selectTab(next: ActiveTab) {
   tab.value = next;
+  if (next === "fleet" && !fleetReport.value) void loadFleet();
   if (next === "period" && !periodReview.value) void loadPeriodReview();
   if (next === "git" && !gitRepos.value.length) void loadGitCommits();
 }
@@ -152,10 +175,11 @@ const maxWeeklyMs = computed(() =>
 
 onMounted(() => {
   hasMounted = true;
-  void Promise.all([load(), loadHistory()]);
+  void Promise.all([loadFleet(), load(), loadHistory()]);
 });
 onActivated(() => {
   if (hasMounted) {
+    if (tab.value === "fleet") void loadFleet();
     if (tab.value === "daily") void Promise.all([load(), loadHistory()]);
     if (tab.value === "period") void loadPeriodReview();
     if (tab.value === "git") void loadGitCommits();
@@ -172,6 +196,7 @@ onActivated(() => {
         <p>结合活动时间线、专注度指标与本地 Git 提交生成结构化回顾。</p>
       </div>
       <div class="range-control" role="tablist" aria-label="报告视图">
+        <button class="range-control__option" :class="{ 'is-active': tab === 'fleet' }" type="button" @click="selectTab('fleet')">集群总报告</button>
         <button class="range-control__option" :class="{ 'is-active': tab === 'daily' }" type="button" @click="selectTab('daily')">每日日报</button>
         <button class="range-control__option" :class="{ 'is-active': tab === 'period' }" type="button" @click="selectTab('period')">周期复盘</button>
         <button class="range-control__option" :class="{ 'is-active': tab === 'git' }" type="button" @click="selectTab('git')">Git 提交</button>
@@ -180,8 +205,55 @@ onActivated(() => {
 
     <p v-if="error" class="inline-error">{{ error }}</p>
 
+    <!-- Fleet Summary Report -->
+    <template v-if="tab === 'fleet'">
+      <div class="subtoolbar">
+        <input v-model="fleetDate" class="date-input" type="date" @change="loadFleet" />
+        <button class="text-button" type="button" :disabled="fleetLoading" @click="loadFleet">
+          <RefreshCw :size="14" />刷新集群报告
+        </button>
+        <a class="text-button" :href="`/api/reports/fleet/export?date=${encodeURIComponent(fleetDate)}`" download>
+          <Download :size="14" />导出 Markdown
+        </a>
+      </div>
+
+      <div v-if="fleetLoading" class="state-view"><span class="spinner" /> 正在生成集群汇总报告</div>
+      <section v-else-if="fleetReport" class="page-stack">
+        <div class="metric-grid metric-grid--period">
+          <article class="metric-card is-primary">
+            <span>接入 / 活跃设备</span>
+            <strong class="tabular-nums">{{ fleetReport.executiveSummary.totalDevices }} / {{ fleetReport.executiveSummary.activeDeviceCount }}</strong>
+            <small>在线 {{ fleetReport.executiveSummary.onlineCount }} · 离线 {{ fleetReport.executiveSummary.offlineCount }}</small>
+          </article>
+          <article class="metric-card">
+            <span>集群累计活跃</span>
+            <strong class="tabular-nums">{{ formatDurationLong(fleetReport.executiveSummary.totalFleetMs) }}</strong>
+            <small>空闲 {{ formatDurationLong(fleetReport.executiveSummary.totalIdleMs) }}</small>
+          </article>
+          <article class="metric-card">
+            <span>加权专注评分</span>
+            <strong class="tabular-nums">{{ fleetReport.executiveSummary.weightedFocusScore }} / 100</strong>
+            <small>平均 {{ fleetReport.executiveSummary.avgSwitchesPerHour }} 次切换/h</small>
+          </article>
+          <article class="metric-card">
+            <span>异常关注项</span>
+            <strong class="tabular-nums">{{ fleetReport.anomalies.length }}</strong>
+            <small>暂停 {{ fleetReport.executiveSummary.pausedCount }} 台</small>
+          </article>
+        </div>
+
+        <article class="data-section">
+          <header class="section-heading">
+            <div><span class="section-kicker">Executive Markdown</span><h2>集群总结报告 · {{ fleetReport.label }}</h2></div>
+            <span>更新于 {{ new Date(fleetReport.generatedAt).toLocaleString() }}</span>
+          </header>
+          <pre class="markdown-preview">{{ fleetReport.markdown }}</pre>
+        </article>
+      </section>
+    </template>
+
     <!-- Daily Report -->
-    <template v-if="tab === 'daily'">
+    <template v-else-if="tab === 'daily'">
       <div class="subtoolbar">
         <input v-model="date" class="date-input" type="date" @change="load" />
         <label class="toggle-control"><input v-model="useAi" type="checkbox" /><span />AI 润色</label>

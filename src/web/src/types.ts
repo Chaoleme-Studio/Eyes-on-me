@@ -52,6 +52,132 @@ export interface DeviceOverview {
   recording: DeviceRecordingState;
 }
 
+export interface FleetLiveSummary {
+  totalDevices: number;
+  onlineCount: number;
+  idleCount: number;
+  lockedCount: number;
+  pausedCount: number;
+  offlineCount: number;
+  anomalyCount: number;
+  totalTrackedMs: number;
+}
+
+export interface FleetAppSlice {
+  name: string;
+  totalTrackedMs: number;
+  share: number;
+}
+
+export interface FleetTagSlice {
+  kind: "project" | "category" | "domain" | string;
+  label: string;
+  color: string;
+  totalTrackedMs: number;
+}
+
+export interface FleetRecentActivity {
+  eventId: string;
+  ts: string;
+  kind: string;
+  appName: string;
+  title: string;
+  domain?: string | null;
+  url?: string | null;
+  presence: PresenceState;
+  durationMs: number;
+}
+
+export interface FleetDeviceLive {
+  deviceId: string;
+  agentName: string;
+  platform: string;
+  lastSeen: string;
+  onlineState: "online" | "idle" | "locked" | "offline" | string;
+  totalTrackedMs: number;
+  idleTrackedMs: number;
+  lockedTrackedMs: number;
+  focusScore: number;
+  switchesPerHour: number;
+  currentDurationMs: number;
+  currentActivity?: ActivityEvent | null;
+  liveSummary: string;
+  topApps: FleetAppSlice[];
+  topTags: FleetTagSlice[];
+  recentActivities: FleetRecentActivity[];
+  latestScreenshot?: ScreenshotRecord | null;
+  recording: DeviceRecordingState;
+  latestStatus?: DeviceStatus | null;
+  diagnostics?: AgentDiagnostics | null;
+  healthAlerts: string[];
+}
+
+export interface FleetLiveResponse {
+  generatedAt: string;
+  range: string;
+  summary: FleetLiveSummary;
+  devices: FleetDeviceLive[];
+}
+
+export interface FleetExecutiveSummary {
+  totalDevices: number;
+  activeDeviceCount: number;
+  onlineCount: number;
+  idleCount: number;
+  lockedCount: number;
+  pausedCount: number;
+  offlineCount: number;
+  totalFleetMs: number;
+  totalIdleMs: number;
+  totalLockedMs: number;
+  weightedFocusScore: number;
+  avgSwitchesPerHour: number;
+}
+
+export interface FleetDeviceSummaryRow {
+  deviceId: string;
+  agentName: string;
+  platform: string;
+  onlineState: string;
+  recordingEnabled: boolean;
+  totalTrackedMs: number;
+  idleTrackedMs: number;
+  lockedTrackedMs: number;
+  focusScore: number;
+  switchesPerHour: number;
+  topApp?: string | null;
+  topDomain?: string | null;
+  lastSeen: string;
+}
+
+export interface FleetSharedBucket {
+  label: string;
+  deviceCount: number;
+  totalTrackedMs: number;
+  share: number;
+}
+
+export interface FleetAnomaly {
+  severity: "critical" | "warning" | "info" | string;
+  kind: string;
+  deviceId: string;
+  message: string;
+}
+
+export interface FleetReportResponse {
+  label: string;
+  windowStart: string;
+  windowEnd: string;
+  generatedAt: string;
+  executiveSummary: FleetExecutiveSummary;
+  deviceLeaderboard: FleetDeviceSummaryRow[];
+  sharedTopApps: FleetSharedBucket[];
+  sharedTopDomains: FleetSharedBucket[];
+  sharedCategories: FleetSharedBucket[];
+  anomalies: FleetAnomaly[];
+  markdown: string;
+}
+
 export interface DevicesResponse {
   devices: DeviceOverview[];
 }

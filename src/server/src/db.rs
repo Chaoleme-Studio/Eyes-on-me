@@ -1021,6 +1021,124 @@ pub async fn load_agent_diagnostics(pool: &SqlitePool) -> anyhow::Result<Vec<Age
         .collect()
 }
 
+#[derive(Debug, Clone)]
+pub struct FleetDeviceMetadata {
+    pub device_id: String,
+    pub status: Option<DeviceStatus>,
+    pub recording: Option<DeviceRecordingState>,
+    pub diagnostics: Option<AgentDiagnostics>,
+}
+
+/// Loads device status, recording control, and diagnostics in a single query (zero N+1).
+pub async fn load_fleet_device_metadata(
+    pool: &SqlitePool,
+) -> anyhow::Result<Vec<FleetDeviceMetadata>> {
+    let rows = sqlx::query(
+        r#"
+        SELECT ds.device_id,
+               ds.ts AS status_ts, ds.agent_name, ds.platform, ds.status_text, ds.source,
+               rc.desired_enabled, rc.applied_enabled, rc.revision,
+               rc.updated_at AS rec_updated_at, rc.acknowledged_at,
+               ad.payload_json AS diag_json
+        FROM device_status ds
+        LEFT JOIN device_recording_control rc ON rc.device_id = ds.device_id
+        LEFT JOIN agent_diagnostics ad ON ad.device_id = ds.device_id
+        UNION
+        SELECT rc.device_id,
+               NULL, NULL, NULL, NULL, NULL,
+               rc.desired_enabled, rc.applied_enabled, rc.revision,
+               rc.updated_at, rc.acknowledged_at,
+               ad.payload_json
+        FROM device_recording_control rc
+        LEFT JOIN device_status ds ON ds.device_id = rc.device_id
+        LEFT JOIN agent_diagnostics ad ON ad.device_id = rc.device_id
+        WHERE ds.device_id IS NULL
+        UNION
+        SELECT ad.device_id,
+               NULL, NULL, NULL, NULL, NULL,
+               NULL, NULL, NULL, NULL, NULL,
+               ad.payload_json
+        FROM agent_diagnostics ad
+        LEFT JOIN device_status ds ON ds.device_id = ad.device_id
+        LEFT JOIN device_recording_control rc ON rc.device_id = ad.device_id
+        WHERE ds.device_id IS NULL AND rc.device_id IS NULL
+        "#,
+    )
+    .fetch_all(pool)
+    .await?;
+
+    let mut out = Vec::with_capacity(rows.len());
+    for row in rows {
+        let device_id: String = row.try_get("device_id")?;
+        let status_ts: Option<String> = row.try_get("status_ts")?;
+        let status = match status_ts {
+            Some(ts_raw) => Some(DeviceStatus {
+                ts: parse_timestamp(ts_raw)?,
+                device_id: device_id.clone(),
+                agent_name: row.try_get("agent_name")?,
+                platform: platform_from_str(&row.try_get::<String, _>("platform")?),
+                status_text: row.try_get("status_text")?,
+                source: row.try_get("source")?,
+            }),
+            None => None,
+        };
+        let desired_enabled: Option<i64> = row.try_get("desired_enabled")?;
+        let recording = match desired_enabled {
+            Some(desired) => {
+                let applied: Option<i64> = row.try_get("applied_enabled")?;
+                let revision: i64 = row.try_get("revision")?;
+                let updated_at: String = row.try_get("rec_updated_at")?;
+                let acknowledged_at: Option<String> = row.try_get("acknowledged_at")?;
+                Some(DeviceRecordingState {
+                    device_id: device_id.clone(),
+                    desired_enabled: desired != 0,
+                    applied_enabled: applied.map(|v| v != 0),
+                    revision: u64::try_from(revision).unwrap_or_default(),
+                    updated_at: parse_timestamp(updated_at)?,
+                    acknowledged_at,
+                })
+            }
+            None => None,
+        };
+        let diag_json: Option<String> = row.try_get("diag_json")?;
+        let diagnostics = diag_json
+            .and_then(|raw| serde_json::from_str::<AgentDiagnostics>(&raw).ok());
+        out.push(FleetDeviceMetadata {
+            device_id,
+            status,
+            recording,
+            diagnostics,
+        });
+    }
+    Ok(out)
+}
+
+/// Loads the single latest screenshot per device in one SQL query.
+pub async fn load_latest_screenshots_by_device(
+    pool: &SqlitePool,
+) -> anyhow::Result<std::collections::HashMap<String, ScreenshotRecord>> {
+    let rows = sqlx::query(
+        r#"
+        SELECT id, event_id, device_id, captured_at, mime_type, byte_size, width, height, sha256,
+               ocr_status, ocr_text, ocr_error, ocr_attempts, duplicate_of, created_at,
+               storage_key, thumbnail_storage_key
+        FROM (
+            SELECT *, ROW_NUMBER() OVER (PARTITION BY device_id ORDER BY captured_at DESC) AS rn
+            FROM screenshots
+        )
+        WHERE rn = 1
+        "#,
+    )
+    .fetch_all(pool)
+    .await?;
+    let mut map = std::collections::HashMap::with_capacity(rows.len());
+    for row in rows {
+        let shot = stored_screenshot_from_row(&row)?.record;
+        map.insert(shot.device_id.clone(), shot);
+    }
+    Ok(map)
+}
+
 pub async fn load_all_recording_states(
     pool: &SqlitePool,
 ) -> anyhow::Result<std::collections::HashMap<String, DeviceRecordingState>> {

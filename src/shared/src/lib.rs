@@ -93,6 +93,161 @@ pub struct DeviceOverview {
     pub recording: DeviceRecordingState,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FleetLiveSummary {
+    pub total_devices: usize,
+    pub online_count: usize,
+    pub idle_count: usize,
+    pub locked_count: usize,
+    pub paused_count: usize,
+    pub offline_count: usize,
+    pub anomaly_count: usize,
+    pub total_tracked_ms: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FleetAppSlice {
+    pub name: String,
+    pub total_tracked_ms: u64,
+    pub share: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FleetTagSlice {
+    pub kind: String,
+    pub label: String,
+    pub color: String,
+    pub total_tracked_ms: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FleetRecentActivity {
+    pub event_id: String,
+    #[serde(with = "time::serde::rfc3339")]
+    pub ts: OffsetDateTime,
+    pub kind: ActivityKind,
+    pub app_name: String,
+    pub title: String,
+    pub domain: Option<String>,
+    pub url: Option<String>,
+    pub presence: PresenceState,
+    pub duration_ms: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FleetDeviceLive {
+    pub device_id: String,
+    pub agent_name: String,
+    pub platform: String,
+    #[serde(with = "time::serde::rfc3339")]
+    pub last_seen: OffsetDateTime,
+    pub online_state: String,
+    pub total_tracked_ms: u64,
+    pub idle_tracked_ms: u64,
+    pub locked_tracked_ms: u64,
+    pub focus_score: u8,
+    pub switches_per_hour: u32,
+    pub current_duration_ms: u64,
+    pub current_activity: Option<ActivityEvent>,
+    pub live_summary: String,
+    pub top_apps: Vec<FleetAppSlice>,
+    pub top_tags: Vec<FleetTagSlice>,
+    pub recent_activities: Vec<FleetRecentActivity>,
+    pub latest_screenshot: Option<ScreenshotRecord>,
+    pub recording: DeviceRecordingState,
+    pub latest_status: Option<DeviceStatus>,
+    pub diagnostics: Option<AgentDiagnostics>,
+    pub health_alerts: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FleetLiveResponse {
+    #[serde(with = "time::serde::rfc3339")]
+    pub generated_at: OffsetDateTime,
+    pub range: String,
+    pub summary: FleetLiveSummary,
+    pub devices: Vec<FleetDeviceLive>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FleetExecutiveSummary {
+    pub total_devices: usize,
+    pub active_device_count: usize,
+    pub online_count: usize,
+    pub idle_count: usize,
+    pub locked_count: usize,
+    pub paused_count: usize,
+    pub offline_count: usize,
+    pub total_fleet_ms: u64,
+    pub total_idle_ms: u64,
+    pub total_locked_ms: u64,
+    pub weighted_focus_score: u8,
+    pub avg_switches_per_hour: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FleetDeviceSummaryRow {
+    pub device_id: String,
+    pub agent_name: String,
+    pub platform: String,
+    pub online_state: String,
+    pub recording_enabled: bool,
+    pub total_tracked_ms: u64,
+    pub idle_tracked_ms: u64,
+    pub locked_tracked_ms: u64,
+    pub focus_score: u8,
+    pub switches_per_hour: u32,
+    pub top_app: Option<String>,
+    pub top_domain: Option<String>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub last_seen: OffsetDateTime,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FleetSharedBucket {
+    pub label: String,
+    pub device_count: usize,
+    pub total_tracked_ms: u64,
+    pub share: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FleetAnomaly {
+    pub severity: String,
+    pub kind: String,
+    pub device_id: String,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FleetReportResponse {
+    pub label: String,
+    #[serde(with = "time::serde::rfc3339")]
+    pub window_start: OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339")]
+    pub window_end: OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339")]
+    pub generated_at: OffsetDateTime,
+    pub executive_summary: FleetExecutiveSummary,
+    pub device_leaderboard: Vec<FleetDeviceSummaryRow>,
+    pub shared_top_apps: Vec<FleetSharedBucket>,
+    pub shared_top_domains: Vec<FleetSharedBucket>,
+    pub shared_categories: Vec<FleetSharedBucket>,
+    pub anomalies: Vec<FleetAnomaly>,
+    pub markdown: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DevicesResponse {
