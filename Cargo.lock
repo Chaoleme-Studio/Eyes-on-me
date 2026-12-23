@@ -232,66 +232,8 @@ dependencies = [
  "iana-time-zone",
  "js-sys",
  "num-traits",
- "serde",
  "wasm-bindgen",
  "windows-link",
-]
-
-[[package]]
-name = "client-desktop"
-version = "0.1.0"
-dependencies = [
- "accessibility-sys-ng",
- "anyhow",
- "block2",
- "chrono",
- "core-foundation",
- "core-graphics",
- "eyes-on-me-shared",
- "hostname",
- "image",
- "objc2",
- "objc2-app-kit",
- "objc2-foundation",
- "reqwest",
- "serde",
- "serde_json",
- "tokio",
- "tracing",
- "tracing-subscriber",
- "uiautomation",
- "url",
- "uuid",
- "winapi",
- "windows-sys 0.59.0",
-]
-
-[[package]]
-name = "client-server"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "axum",
- "csv",
- "eyes-on-me-shared",
- "futures-util",
- "hex",
- "hmac",
- "image",
- "include_dir",
- "mime_guess",
- "reqwest",
- "serde",
- "serde_json",
- "sha2",
- "sqlx",
- "time",
- "tokio",
- "tokio-stream",
- "tower-http",
- "tracing",
- "tracing-subscriber",
- "uuid",
 ]
 
 [[package]]
@@ -533,6 +475,130 @@ dependencies = [
  "concurrent-queue",
  "parking",
  "pin-project-lite",
+]
+
+[[package]]
+name = "eyes-on-me-agent"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
+ "eyes-on-me-capture",
+ "eyes-on-me-core",
+ "eyes-on-me-media",
+ "eyes-on-me-shared",
+ "hostname",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "url",
+ "uuid",
+]
+
+[[package]]
+name = "eyes-on-me-capture"
+version = "0.2.0"
+dependencies = [
+ "accessibility-sys-ng",
+ "anyhow",
+ "block2",
+ "core-foundation",
+ "core-graphics",
+ "eyes-on-me-core",
+ "eyes-on-me-shared",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "serde",
+ "serde_json",
+ "time",
+ "tokio",
+ "tracing",
+ "uiautomation",
+ "uuid",
+ "winapi",
+ "windows-sys 0.59.0",
+]
+
+[[package]]
+name = "eyes-on-me-core"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
+ "eyes-on-me-shared",
+ "once_cell",
+ "regex",
+ "serde",
+ "serde_json",
+ "time",
+ "url",
+ "uuid",
+]
+
+[[package]]
+name = "eyes-on-me-ffi"
+version = "0.2.0"
+dependencies = [
+ "eyes-on-me-capture",
+ "eyes-on-me-core",
+ "eyes-on-me-media",
+ "eyes-on-me-shared",
+ "serde",
+ "serde_json",
+ "time",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "eyes-on-me-media"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
+ "core-graphics",
+ "eyes-on-me-capture",
+ "eyes-on-me-core",
+ "eyes-on-me-shared",
+ "image",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "time",
+ "tokio",
+ "tracing",
+ "url",
+ "uuid",
+]
+
+[[package]]
+name = "eyes-on-me-server"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "csv",
+ "eyes-on-me-core",
+ "eyes-on-me-media",
+ "eyes-on-me-shared",
+ "futures-util",
+ "hex",
+ "hmac",
+ "image",
+ "include_dir",
+ "mime_guess",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sqlx",
+ "time",
+ "tokio",
+ "tokio-stream",
+ "tower-http",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
 ]
 
 [[package]]
@@ -1738,6 +1804,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6ce70a74e890531977d37e532c34d45e9055d2409ed08ddba14529471ed0be16"
 dependencies = [
  "bitflags",
+]
+
+[[package]]
+name = "regex"
+version = "1.12.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e10754a14b9137dd7b1e3e5b0493cc9171fdd105e0ab477f51b72e7f3ac0e276"
+dependencies = [
+ "aho-corasick",
+ "memchr",
+ "regex-automata",
+ "regex-syntax",
 ]
 
 [[package]]

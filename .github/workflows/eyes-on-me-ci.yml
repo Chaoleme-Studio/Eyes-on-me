@@ -1,10 +1,8 @@
 name: eyes-on-me-ci
 
 on:
-  # 手动触发：不打标签也可以临时跑一次检查。
   workflow_dispatch:
   pull_request:
-    # PR 提交后自动跑轻量检查，方便在审核和合并前先发现问题。
     branches:
       - main
       - master
@@ -14,13 +12,9 @@ on:
       - "Cargo.toml"
       - "Cargo.lock"
       - "README.md"
-      - "_scripts/**"
-      - "client-server/**"
-      - "client-desktop/**"
-      - "shared/**"
-      - "web/**"
+      - "scripts/**"
+      - "src/**"
   push:
-    # 直接推送到主分支时也会跑一次基础检查。
     branches:
       - main
       - master
@@ -30,11 +24,8 @@ on:
       - "Cargo.toml"
       - "Cargo.lock"
       - "README.md"
-      - "_scripts/**"
-      - "client-server/**"
-      - "client-desktop/**"
-      - "shared/**"
-      - "web/**"
+      - "scripts/**"
+      - "src/**"
 
 permissions:
   contents: read
@@ -45,7 +36,6 @@ concurrency:
 
 jobs:
   check:
-    # 这里只做轻量 CI：检查 Rust 和前端能否通过，不做发版打包。
     name: rust-and-web-check
     runs-on: ubuntu-latest
 
@@ -63,17 +53,17 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
+          cache-dependency-path: src/web/pnpm-lock.yaml
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 
       - name: Install web dependencies
-        working-directory: web
+        working-directory: src/web
         run: pnpm install --frozen-lockfile
 
       - name: Build web
-        working-directory: web
+        working-directory: src/web
         run: pnpm build
 
       - name: Check Rust workspace

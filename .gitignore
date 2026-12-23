@@ -1,6 +1,10 @@
 /target
 /_dist
+/dist
 /DB
+/reference
+/src/web/node_modules
+/src/web/dist
 /web/node_modules
 /web/dist
 .DS_Store

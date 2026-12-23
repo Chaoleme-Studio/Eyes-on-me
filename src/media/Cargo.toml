@@ -1,0 +1,27 @@
+[package]
+name = "eyes-on-me-media"
+version = "0.2.0"
+edition = "2024"
+license = "LicenseRef-EyesOnMe-Personal-NonCommercial-Copyleft-1.0"
+
+[features]
+default = ["http"]
+http = ["dep:reqwest", "dep:url"]
+
+[dependencies]
+eyes-on-me-capture = { path = "../capture" }
+eyes-on-me-core = { path = "../core" }
+eyes-on-me-shared = { path = "../shared" }
+anyhow = "1"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"], optional = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+time = { version = "0.3", features = ["formatting", "serde"] }
+tokio = { version = "1", features = ["fs", "io-util", "macros", "process", "rt-multi-thread", "sync", "time"] }
+tracing = "0.1"
+url = { version = "2", optional = true }
+uuid = { version = "1", features = ["serde", "v4"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+core-graphics = "0.24"

@@ -52,15 +52,15 @@ All screenshots are stored in [`image/`](image/):
 
 ### Home / Global Analysis
 
-![Home](image/Home.png)
+![Home](docs/assets/Home.png)
 
 ### Device Detail
 
-![Detail](image/Detail.png)
+![Detail](docs/assets/Detail.png)
 
 ### Device Analysis
 
-![Analyze](image/Analyze.png)
+![Analyze](docs/assets/Analyze.png)
 
 ## 3. How to operate
 
@@ -78,10 +78,10 @@ cd /Users/wong/Code/RustLang/Eyes_on_me
 
 ```bash
 # Local
-./_scripts/run-server.sh
+./scripts/run-server.sh
 
 # For LAN / public access
-./_scripts/run-server-public.sh
+./scripts/run-server-public.sh
 ```
 
 Default address:
@@ -89,7 +89,7 @@ Default address:
 - Default listen address: `127.0.0.1:5010` (local access only)
 - Local access URL: `http://127.0.0.1:5010`
 - Default database file: `DB/eyes-on-me.db`
-- The server binary embeds the web UI by default, so it does not require an external `web/dist`
+- The server binary embeds the web UI by default, so it does not require an external `src/src/web/dist`
 
 The server stores sortable timestamps as fixed-millisecond UTC values, while `today`, daily summaries, and work schedules still use the server's local timezone. On the first upgraded startup, legacy RFC3339 offset variants are normalized transactionally and recorded in `eyes_on_me_schema_migrations`. Instants do not change, but backing up `DB/eyes-on-me.db` before an important upgrade is still recommended.
 
@@ -98,11 +98,11 @@ Agent write endpoints require a Bearer Token. The development default is `dev-ag
 ```bash
 EYES_ON_ME_AGENT_API_TOKEN='replace-with-a-long-random-agent-token' \
 EYES_ON_ME_DASHBOARD_TOKEN='replace-with-a-long-random-dashboard-token' \
-./_scripts/run-server-public.sh
+./scripts/run-server-public.sh
 
 AGENT_API_TOKEN='replace-with-a-long-random-agent-token' \
 AGENT_SERVER_API_BASE_URL='http://server-address:5010' \
-./_scripts/run-agent.sh
+./scripts/run-agent.sh
 ```
 
 `run-server-public.sh` listens on `0.0.0.0` and requires both tokens to contain at least 24 characters. Dashboard login uses an `HttpOnly`, `SameSite=Strict` cookie. Set `EYES_ON_ME_SECURE_COOKIE=1` behind HTTPS; a VPN or HTTPS reverse proxy is still recommended.
@@ -110,16 +110,16 @@ AGENT_SERVER_API_BASE_URL='http://server-address:5010' \
 ### Start the desktop collector
 
 ```bash
-./_scripts/run-agent.sh
+./scripts/run-agent.sh
 ```
 
 Screenshots are disabled by default. When enabled, they are captured only for active foreground changes; idle, locked, `anonymize`, and `skip` activity never produces screenshots. The default output is an active-window JPEG capped at 1920 pixels wide:
 
 ```bash
-EYES_ON_ME_SCREENSHOTS=1 EYES_ON_ME_SCREENSHOT_COOLDOWN_SECS=30 ./_scripts/run-agent.sh
+EYES_ON_ME_SCREENSHOTS=1 EYES_ON_ME_SCREENSHOT_COOLDOWN_SECS=30 ./scripts/run-agent.sh
 ```
 
-The Agent atomically writes each event and its bound screenshot to `client-desktop.spool` before upload. Failed deliveries survive restarts and are removed only after both uploads succeed. The default spool cap is 512MB.
+The Agent atomically writes each event and its bound screenshot to `eyes-on-me-agent.spool` before upload. Failed deliveries survive restarts and are removed only after both uploads succeed. The default spool cap is 512MB.
 
 The server runs bounded-concurrency OCR with `tesseract`, stores originals under `DB/media`, and generates independent JPEG thumbnails. Similar images reuse OCR. The default retention is 7 days with a 2GB media cap, configurable with `EYES_ON_ME_MEDIA_RETENTION_DAYS` and `EYES_ON_ME_MEDIA_TOTAL_MAX_BYTES`. Set `EYES_ON_ME_OCR_COMMAND=off` to disable OCR, `EYES_ON_ME_OCR_LANGUAGE=eng+chi_sim` for installed language packs, or `EYES_ON_ME_OCR_REDACT_TERMS=token,password` to redact matching OCR lines before storage/indexing.
 
@@ -130,7 +130,7 @@ EYES_ON_ME_AI_BASE_URL='https://api.openai.com/v1' \
 EYES_ON_ME_AI_API_KEY='your-api-key' \
 EYES_ON_ME_AI_MODEL='your-chat-model' \
 EYES_ON_ME_EMBEDDING_MODEL='your-embedding-model' \
-./_scripts/run-server.sh
+./scripts/run-server.sh
 ```
 
 Optional screenshot mirroring supports WebDAV and S3/MinIO. Local storage remains authoritative, while remote failures are visible and retryable:
@@ -140,7 +140,7 @@ EYES_ON_ME_REMOTE_PROVIDER=webdav \
 EYES_ON_ME_WEBDAV_URL='https://dav.example.com/archive' \
 EYES_ON_ME_WEBDAV_USERNAME='user' \
 EYES_ON_ME_WEBDAV_PASSWORD='password' \
-./_scripts/run-server.sh
+./scripts/run-server.sh
 
 EYES_ON_ME_REMOTE_PROVIDER=s3 \
 EYES_ON_ME_S3_ENDPOINT='https://s3.example.com' \
@@ -148,7 +148,7 @@ EYES_ON_ME_S3_BUCKET='activity-archive' \
 EYES_ON_ME_S3_REGION='us-east-1' \
 EYES_ON_ME_S3_ACCESS_KEY='access-key' \
 EYES_ON_ME_S3_SECRET_KEY='secret-key' \
-./_scripts/run-server.sh
+./scripts/run-server.sh
 ```
 
 Set `EYES_ON_ME_INTEGRATION_TOKEN` to enable the authenticated JSON-RPC MCP endpoint at `POST /mcp`. It exposes current context, timeline, work sessions, memory search, reports, and media status without giving integrations direct SQLite access.
@@ -156,7 +156,7 @@ Set `EYES_ON_ME_INTEGRATION_TOKEN` to enable the authenticated JSON-RPC MCP endp
 To temporarily change the server address:
 
 ```bash
-AGENT_SERVER_API_BASE_URL=http://127.0.0.1:5010 ./_scripts/run-agent.sh
+AGENT_SERVER_API_BASE_URL=http://127.0.0.1:5010 ./scripts/run-agent.sh
 ```
 
 ### Open the page
@@ -178,7 +178,7 @@ You can switch directly on the home page:
 ### Local frontend development
 
 ```bash
-./_scripts/run-web-dev.sh
+./scripts/run-web-dev.sh
 ```
 
 Frontend development URL:
@@ -190,7 +190,7 @@ Vite already proxies `/api` and `/health` to the local server at `http://127.0.0
 If you want to force the server to read a specific external static directory, you can still override it:
 
 ```bash
-EYES_ON_ME_WEB_DIST=/absolute/path/to/web/dist ./_scripts/run-server.sh
+EYES_ON_ME_WEB_DIST=/absolute/path/to/src/web/dist ./scripts/run-server.sh
 ```
 
 ### Local development mode
@@ -201,13 +201,13 @@ Open 3 terminals:
 
 ```bash
 # Terminal 1: server
-./_scripts/run-server.sh
+./scripts/run-server.sh
 
 # Terminal 2: desktop collector
-./_scripts/run-agent.sh
+./scripts/run-agent.sh
 
 # Terminal 3: frontend dev server
-./_scripts/run-web-dev.sh
+./scripts/run-web-dev.sh
 ```
 
 Then open:
@@ -217,13 +217,13 @@ Then open:
 If you only want the startup summary:
 
 ```bash
-./_scripts/run-dev.sh
+./scripts/run-dev.sh
 ```
 
 ### One-click packaging
 
 ```bash
-./_scripts/package.sh
+./scripts/package.sh
 ```
 
 ### Full acceptance
@@ -232,7 +232,7 @@ Build once, then run the isolated acceptance suite. It uses a temporary SQLite d
 
 ```bash
 cargo build --workspace
-./_scripts/test-acceptance.sh
+./scripts/test-acceptance.sh
 ```
 
 Default output to:
@@ -241,20 +241,20 @@ Default output to:
 
 Current packaging behavior:
 
-- `client-server` embeds `web/dist` directly during build
-- The bundle no longer copies a separate `web/dist` directory by default
+- `eyes-on-me-server` embeds `src/src/web/dist` directly during build
+- The bundle no longer copies a separate `src/src/web/dist` directory by default
 - Preserves the existing `DB/eyes-on-me.db` inside the bundle by default
 - No longer force-copies the root `DB/eyes-on-me.db` into the bundle by default
 - If you explicitly want to package the root database into the bundle:
 
 ```bash
-PACKAGE_COPY_DB=1 ./_scripts/package.sh
+PACKAGE_COPY_DB=1 ./scripts/package.sh
 ```
 
 To specify platform:
 
 ```bash
-TARGET_TRIPLE=x86_64-unknown-linux-gnu ./_scripts/package-target.sh
+TARGET_TRIPLE=x86_64-unknown-linux-gnu ./scripts/package-target.sh
 ```
 
 ## Current Linux collection notes
@@ -289,7 +289,7 @@ Current limitations:
 The server is a Rust process responsible for:
 
 - Hosting Vue static pages
-- Receiving `client-desktop` reports
+- Receiving `eyes-on-me-agent` reports
 - Writing to SQLite
 - Providing summary/detail/analysis APIs
 - Providing arbitrary-range timelines, sessions, follow-up clues, pagination, and transactional bulk deletion
@@ -371,7 +371,7 @@ Current frontend capabilities:
 
 ### Desktop collector
 
-`client-desktop` is also written in Rust.
+`eyes-on-me-agent` is also written in Rust.
 
 Platform implementations:
 
@@ -398,8 +398,8 @@ Current collection mode:
 
 The current chain is actually simple:
 
-- `client-desktop -> client-server` uses HTTP POST
-- `client-server -> browser` uses SSE
+- `eyes-on-me-agent -> eyes-on-me-server` uses HTTP POST
+- `eyes-on-me-server -> browser` uses SSE
 
 The reasons are simple:
 

@@ -71,7 +71,7 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
+          cache-dependency-path: src/web/pnpm-lock.yaml
 
       - name: Install Linux cross linker
         if: runner.os == 'Linux' && matrix.packages
@@ -85,12 +85,12 @@ jobs:
           targets: ${{ matrix.target }}
 
       - name: Install web dependencies
-        working-directory: web
+        working-directory: src/web
         shell: bash
         run: pnpm install --frozen-lockfile
 
       - name: Build web
-        working-directory: web
+        working-directory: src/web
         shell: bash
         run: pnpm build
 
@@ -99,14 +99,21 @@ jobs:
           TARGET_TRIPLE: ${{ matrix.target }}
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: ${{ matrix.linker || '' }}
         shell: bash
-        run: cargo build --release --locked -p client-server --target "$TARGET_TRIPLE"
+        run: cargo build --release --locked -p eyes-on-me-server --target "$TARGET_TRIPLE"
 
       - name: Build desktop
         env:
           TARGET_TRIPLE: ${{ matrix.target }}
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: ${{ matrix.linker || '' }}
         shell: bash
-        run: cargo build --release --locked -p client-desktop --target "$TARGET_TRIPLE"
+        run: cargo build --release --locked -p eyes-on-me-agent --target "$TARGET_TRIPLE"
+
+      - name: Build FFI SDK library
+        env:
+          TARGET_TRIPLE: ${{ matrix.target }}
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: ${{ matrix.linker || '' }}
+        shell: bash
+        run: cargo build --release --locked -p eyes-on-me-ffi --target "$TARGET_TRIPLE"
 
       - name: 准备发布文件（Unix）
         if: runner.os != 'Windows'
@@ -117,10 +124,19 @@ jobs:
           release_dir="_dist/release-assets"
           server_name="Eyes_on_me-server-${{ matrix.platform }}-${{ matrix.arch }}"
           desktop_name="Eyes_on_me-desktop-${{ matrix.platform }}-${{ matrix.arch }}"
+          ffi_prefix="Eyes_on_me-ffi-${{ matrix.platform }}-${{ matrix.arch }}"
 
           mkdir -p "$release_dir"
-          cp "target/${{ matrix.target }}/release/client-server${{ matrix.bin_ext }}" "$release_dir/${server_name}${{ matrix.bin_ext }}"
-          cp "target/${{ matrix.target }}/release/client-desktop${{ matrix.bin_ext }}" "$release_dir/${desktop_name}${{ matrix.bin_ext }}"
+          cp "target/${{ matrix.target }}/release/eyes-on-me-server${{ matrix.bin_ext }}" "$release_dir/${server_name}${{ matrix.bin_ext }}"
+          cp "target/${{ matrix.target }}/release/eyes-on-me-agent${{ matrix.bin_ext }}" "$release_dir/${desktop_name}${{ matrix.bin_ext }}"
+          if [ -f "target/${{ matrix.target }}/release/libeyes_on_me_ffi.so" ]; then
+            cp "target/${{ matrix.target }}/release/libeyes_on_me_ffi.so" "$release_dir/${ffi_prefix}.so"
+          fi
+          if [ -f "target/${{ matrix.target }}/release/libeyes_on_me_ffi.dylib" ]; then
+            cp "target/${{ matrix.target }}/release/libeyes_on_me_ffi.dylib" "$release_dir/${ffi_prefix}.dylib"
+          fi
+          cp "src/ffi/include/eyes_on_me.h" "$release_dir/Eyes_on_me-ffi-eyes_on_me.h"
+          cp "src/ffi/README.md" "$release_dir/Eyes_on_me-ffi-README.md"
 
       - name: 准备发布文件（Windows）
         if: runner.os == 'Windows'
@@ -129,10 +145,14 @@ jobs:
           $releaseDir = "_dist/release-assets"
           $serverName = "Eyes_on_me-server-${{ matrix.platform }}-${{ matrix.arch }}"
           $desktopName = "Eyes_on_me-desktop-${{ matrix.platform }}-${{ matrix.arch }}"
+          $ffiName = "Eyes_on_me-ffi-${{ matrix.platform }}-${{ matrix.arch }}.dll"
 
           New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
-          Copy-Item "target/${{ matrix.target }}/release/client-server${{ matrix.bin_ext }}" "$releaseDir/${serverName}${{ matrix.bin_ext }}"
-          Copy-Item "target/${{ matrix.target }}/release/client-desktop${{ matrix.bin_ext }}" "$releaseDir/${desktopName}${{ matrix.bin_ext }}"
+          Copy-Item "target/${{ matrix.target }}/release/eyes-on-me-server${{ matrix.bin_ext }}" "$releaseDir/${serverName}${{ matrix.bin_ext }}"
+          Copy-Item "target/${{ matrix.target }}/release/eyes-on-me-agent${{ matrix.bin_ext }}" "$releaseDir/${desktopName}${{ matrix.bin_ext }}"
+          if (Test-Path "target/${{ matrix.target }}/release/eyes_on_me_ffi.dll") { Copy-Item "target/${{ matrix.target }}/release/eyes_on_me_ffi.dll" "$releaseDir/$ffiName" }
+          Copy-Item "src/ffi/include/eyes_on_me.h" "$releaseDir/Eyes_on_me-ffi-eyes_on_me.h"
+          Copy-Item "src/ffi/README.md" "$releaseDir/Eyes_on_me-ffi-README.md"
 
       - name: 上传发布资产
         uses: actions/upload-artifact@v4

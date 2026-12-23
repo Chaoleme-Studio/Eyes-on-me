@@ -1,0 +1,16 @@
+[package]
+name = "eyes-on-me-core"
+version = "0.2.0"
+edition = "2024"
+license = "LicenseRef-EyesOnMe-Personal-NonCommercial-Copyleft-1.0"
+
+[dependencies]
+eyes-on-me-shared = { path = "../shared" }
+anyhow = "1"
+once_cell = "1"
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+time = { version = "0.3", features = ["formatting", "local-offset", "parsing", "serde"] }
+url = "2"
+uuid = { version = "1", features = ["v4"] }

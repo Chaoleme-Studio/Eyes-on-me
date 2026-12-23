@@ -1,3 +1,11 @@
 [workspace]
-members = ["client-server", "shared", "client-desktop"]
+members = [
+    "src/shared",
+    "src/core",
+    "src/capture",
+    "src/media",
+    "src/ffi",
+    "src/agent",
+    "src/server",
+]
 resolver = "2"

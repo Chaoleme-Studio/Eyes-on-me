@@ -1,0 +1,23 @@
+[package]
+name = "eyes-on-me-agent"
+version = "0.2.0"
+edition = "2024"
+license = "LicenseRef-EyesOnMe-Personal-NonCommercial-Copyleft-1.0"
+
+[dependencies]
+eyes-on-me-capture = { path = "../capture" }
+eyes-on-me-core = { path = "../core" }
+eyes-on-me-media = { path = "../media", features = ["http"] }
+eyes-on-me-shared = { path = "../shared" }
+anyhow = "1"
+hostname = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+url = "2"
+uuid = { version = "1", features = ["serde", "v4"] }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"

@@ -48,15 +48,15 @@
 
 ### 首页 / 全局分析
 
-![Home](image/Home.png)
+![Home](docs/assets/Home.png)
 
 ### 单设备明细
 
-![Detail](image/Detail.png)
+![Detail](docs/assets/Detail.png)
 
 ### 单设备分析
 
-![Analyze](image/Analyze.png)
+![Analyze](docs/assets/Analyze.png)
 
 ## 3. 怎么操作
 
@@ -76,10 +76,10 @@ cd /Users/wong/Code/RustLang/Eyes_on_me
 
 ```bash
 # 本机
-./_scripts/run-server.sh
+./scripts/run-server.sh
 
 # 需要局域网 / 公网访问
-./_scripts/run-server-public.sh
+./scripts/run-server-public.sh
 ```
 
 默认地址：
@@ -87,7 +87,7 @@ cd /Users/wong/Code/RustLang/Eyes_on_me
 - 默认监听：`127.0.0.1:5010`，只允许本机访问
 - 本机访问：`http://127.0.0.1:5010`
 - 默认数据库文件：`DB/eyes-on-me.db`
-- 服务端二进制默认内嵌前端页面资源，不依赖外部 `web/dist`
+- 服务端二进制默认内嵌前端页面资源，不依赖外部 `src/src/web/dist`
 
 服务端把所有可排序时间统一保存为固定毫秒精度的 UTC；“今天”、逐日统计和工作时段仍按服务端本地时区计算。升级后第一次启动会在 SQLite 事务内把旧的 RFC3339 时区写法规范化，并在 `eyes_on_me_schema_migrations` 留下版本记录。迁移不改变实际时刻；重要数据库升级前仍建议备份 `DB/eyes-on-me.db`。
 
@@ -97,12 +97,12 @@ Agent 上报接口使用 Bearer Token。开发环境默认值是 `dev-agent-toke
 # 服务端，公网模式两个 Token 都至少 24 个字符
 EYES_ON_ME_AGENT_API_TOKEN='replace-with-a-long-random-agent-token' \
 EYES_ON_ME_DASHBOARD_TOKEN='replace-with-a-long-random-dashboard-token' \
-./_scripts/run-server-public.sh
+./scripts/run-server-public.sh
 
 # 采集端
 AGENT_API_TOKEN='replace-with-a-long-random-agent-token' \
 AGENT_SERVER_API_BASE_URL='http://server-address:5010' \
-./_scripts/run-agent.sh
+./scripts/run-agent.sh
 ```
 
 `run-server-public.sh` 会明确监听 `0.0.0.0`，并强制校验 Agent Token 和 Dashboard Token。Dashboard 登录成功后使用 `HttpOnly`、`SameSite=Strict` Cookie；HTTPS 部署还应设置 `EYES_ON_ME_SECURE_COOKIE=1`。公网服务仍建议放在 VPN 或 HTTPS 反向代理后面。
@@ -110,7 +110,7 @@ AGENT_SERVER_API_BASE_URL='http://server-address:5010' \
 ### 启动桌面采集端
 
 ```bash
-./_scripts/run-agent.sh
+./scripts/run-agent.sh
 ```
 
 截图默认关闭。明确启用后，Agent 只在活跃状态的前台窗口切换时截图；空闲、锁屏、`anonymize` 和 `skip` 规则都不会产生截图。默认把当前窗口压缩成宽度不超过 1920 的 JPEG：
@@ -118,10 +118,10 @@ AGENT_SERVER_API_BASE_URL='http://server-address:5010' \
 ```bash
 EYES_ON_ME_SCREENSHOTS=1 \
 EYES_ON_ME_SCREENSHOT_COOLDOWN_SECS=30 \
-./_scripts/run-agent.sh
+./scripts/run-agent.sh
 ```
 
-Agent 会先把活动和已绑定的截图原子写入 `client-desktop.spool`，服务端不可达或 Agent 重启后继续发送，两个请求都成功才删除本地条目。默认队列上限 512MB，可在 JSON 的 `spool.max_bytes` 调整。
+Agent 会先把活动和已绑定的截图原子写入 `eyes-on-me-agent.spool`，服务端不可达或 Agent 重启后继续发送，两个请求都成功才删除本地条目。默认队列上限 512MB，可在 JSON 的 `spool.max_bytes` 调整。
 
 服务端默认调用 `tesseract` 做受限并发 OCR，原图保存在 `DB/media`，列表使用独立 JPEG 缩略图。相似画面会复用 OCR 结果；失败任务可在 `/media` 重试。默认保留 7 天且总量不超过 2GB：
 
@@ -130,7 +130,7 @@ EYES_ON_ME_MEDIA_RETENTION_DAYS=14 \
 EYES_ON_ME_MEDIA_TOTAL_MAX_BYTES=4294967296 \
 EYES_ON_ME_OCR_CONCURRENCY=1 \
 EYES_ON_ME_OCR_LANGUAGE=eng+chi_sim \
-./_scripts/run-server.sh
+./scripts/run-server.sh
 ```
 
 `EYES_ON_ME_OCR_COMMAND=off` 可关闭 OCR；`EYES_ON_ME_OCR_REDACT_TERMS=token,password` 会在入库和 FTS 前把包含指定词的 OCR 行替换为 `[redacted]`。
@@ -142,7 +142,7 @@ EYES_ON_ME_AI_BASE_URL='https://api.openai.com/v1' \
 EYES_ON_ME_AI_API_KEY='your-api-key' \
 EYES_ON_ME_AI_MODEL='your-chat-model' \
 EYES_ON_ME_EMBEDDING_MODEL='your-embedding-model' \
-./_scripts/run-server.sh
+./scripts/run-server.sh
 ```
 
 远程截图镜像是可选项，本地媒体仍是主存储。WebDAV 与 S3/MinIO 都支持失败状态、自动重试和删除同步；公网明文 HTTP 端点会被拒绝：
@@ -154,7 +154,7 @@ EYES_ON_ME_WEBDAV_URL='https://dav.example.com/archive' \
 EYES_ON_ME_WEBDAV_USERNAME='user' \
 EYES_ON_ME_WEBDAV_PASSWORD='password' \
 EYES_ON_ME_REMOTE_PREFIX='eyes-on-me' \
-./_scripts/run-server.sh
+./scripts/run-server.sh
 
 # S3 / MinIO
 EYES_ON_ME_REMOTE_PROVIDER=s3 \
@@ -163,13 +163,13 @@ EYES_ON_ME_S3_BUCKET='activity-archive' \
 EYES_ON_ME_S3_REGION='us-east-1' \
 EYES_ON_ME_S3_ACCESS_KEY='access-key' \
 EYES_ON_ME_S3_SECRET_KEY='secret-key' \
-./_scripts/run-server.sh
+./scripts/run-server.sh
 ```
 
 MCP 使用独立 Token，默认关闭。配置后把 `POST http://127.0.0.1:5010/mcp` 作为 HTTP JSON-RPC 端点，并发送 `Authorization: Bearer ...`：
 
 ```bash
-EYES_ON_ME_INTEGRATION_TOKEN='replace-with-a-long-random-integration-token' ./_scripts/run-server.sh
+EYES_ON_ME_INTEGRATION_TOKEN='replace-with-a-long-random-integration-token' ./scripts/run-server.sh
 ```
 
 工具包括当前上下文、时间线、连续工作片段、语义记忆、日报读取/生成和媒体状态；机器人或自动化程序通过同一 MCP 边界接入，不直接打开 SQLite。
@@ -177,7 +177,7 @@ EYES_ON_ME_INTEGRATION_TOKEN='replace-with-a-long-random-integration-token' ./_s
 如果要临时改服务端地址：
 
 ```bash
-AGENT_SERVER_API_BASE_URL=http://127.0.0.1:5010 ./_scripts/run-agent.sh
+AGENT_SERVER_API_BASE_URL=http://127.0.0.1:5010 ./scripts/run-agent.sh
 ```
 
 ### 打开页面
@@ -193,7 +193,7 @@ http://127.0.0.1:5010/
 ### 本地开发前端
 
 ```bash
-./_scripts/run-web-dev.sh
+./scripts/run-web-dev.sh
 ```
 
 前端开发地址：
@@ -205,7 +205,7 @@ Vite 已经把 `/api` 和 `/health` 代理到本地服务端 `http://127.0.0.1:5
 如果你想强制让服务端读取某个外部静态目录，也可以手动指定：
 
 ```bash
-EYES_ON_ME_WEB_DIST=/absolute/path/to/web/dist ./_scripts/run-server.sh
+EYES_ON_ME_WEB_DIST=/absolute/path/to/src/web/dist ./scripts/run-server.sh
 ```
 
 ### 本机开发模式
@@ -216,13 +216,13 @@ EYES_ON_ME_WEB_DIST=/absolute/path/to/web/dist ./_scripts/run-server.sh
 
 ```bash
 # 终端 1：服务端
-./_scripts/run-server.sh
+./scripts/run-server.sh
 
 # 终端 2：桌面采集端
-./_scripts/run-agent.sh
+./scripts/run-agent.sh
 
 # 终端 3：前端开发服务器
-./_scripts/run-web-dev.sh
+./scripts/run-web-dev.sh
 ```
 
 然后打开：
@@ -232,13 +232,13 @@ EYES_ON_ME_WEB_DIST=/absolute/path/to/web/dist ./_scripts/run-server.sh
 如果只想看启动说明：
 
 ```bash
-./_scripts/run-dev.sh
+./scripts/run-dev.sh
 ```
 
 ### 一键打包
 
 ```bash
-./_scripts/package.sh
+./scripts/package.sh
 ```
 
 ### 完整验收
@@ -247,7 +247,7 @@ EYES_ON_ME_WEB_DIST=/absolute/path/to/web/dist ./_scripts/run-server.sh
 
 ```bash
 cargo build --workspace
-./_scripts/test-acceptance.sh
+./scripts/test-acceptance.sh
 ```
 
 默认会输出到：
@@ -256,20 +256,20 @@ cargo build --workspace
 
 当前打包行为：
 
-- `client-server` 在构建时会把 `web/dist` 直接打进服务端二进制
-- bundle 默认不再复制单独的 `web/dist` 目录
+- `eyes-on-me-server` 在构建时会把 `src/src/web/dist` 直接打进服务端二进制
+- bundle 默认不再复制单独的 `src/src/web/dist` 目录
 - 默认保留 bundle 目录里已经存在的 `DB/eyes-on-me.db`
 - 默认不再把根目录 `DB/eyes-on-me.db` 强制复制进 bundle
 - 如果你确实想把根目录数据库一起打进 bundle：
 
 ```bash
-PACKAGE_COPY_DB=1 ./_scripts/package.sh
+PACKAGE_COPY_DB=1 ./scripts/package.sh
 ```
 
 如果要指定平台：
 
 ```bash
-TARGET_TRIPLE=x86_64-unknown-linux-gnu ./_scripts/package-target.sh
+TARGET_TRIPLE=x86_64-unknown-linux-gnu ./scripts/package-target.sh
 ```
 
 ## Linux 采集的当前说明
@@ -302,7 +302,7 @@ TARGET_TRIPLE=x86_64-unknown-linux-gnu ./_scripts/package-target.sh
 服务端就是一个 Rust 进程，负责：
 
 - 托管 Vue 静态页面
-- 接收 `client-desktop` 上报
+- 接收 `eyes-on-me-agent` 上报
 - 写入 SQLite
 - 提供汇总 / 明细 / 分析接口
 - 提供任意范围时间线、分页筛选、连续工作片段、待办线索和事务化批量删除
@@ -391,7 +391,7 @@ TARGET_TRIPLE=x86_64-unknown-linux-gnu ./_scripts/package-target.sh
 
 ### 桌面采集端
 
-`client-desktop` 也是 Rust 写的。
+`eyes-on-me-agent` 也是 Rust 写的。
 
 平台实现：
 
@@ -418,8 +418,8 @@ TARGET_TRIPLE=x86_64-unknown-linux-gnu ./_scripts/package-target.sh
 
 当前链路其实很简单：
 
-- `client-desktop -> client-server` 用 HTTP POST
-- `client-server -> browser` 用 SSE
+- `eyes-on-me-agent -> eyes-on-me-server` 用 HTTP POST
+- `eyes-on-me-server -> browser` 用 SSE
 
 原因也很简单：
 

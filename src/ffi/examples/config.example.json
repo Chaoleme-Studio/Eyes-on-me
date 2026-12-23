@@ -1,0 +1,11 @@
+{
+  "serverApiBaseUrl": "http://127.0.0.1:5010",
+  "apiToken": "dev-agent-token",
+  "deviceId": "embedded-host-01",
+  "agentName": "my-host-app",
+  "spoolDir": "./eyes-on-me.spool",
+  "startPaused": false,
+  "screenshots": {
+    "enabled": false
+  }
+}
