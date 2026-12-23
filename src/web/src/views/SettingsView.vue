@@ -112,7 +112,7 @@ function addRule() {
   settings.value?.categoryRules.push({
     id: newId("category"),
     name: "新分类",
-    color: "#059669",
+    color: "#2563eb",
     target: "app",
     pattern: "",
     priority: 100

@@ -9,8 +9,8 @@ const props = defineProps<{
 }>();
 
 const colors: Record<string, string> = {
-  development: "#059669",
-  browser: "#2563eb",
+  development: "#2563eb",
+  browser: "#0ea5e9",
   communication: "#e11d48",
   productivity: "#d97706",
   office: "#d97706",

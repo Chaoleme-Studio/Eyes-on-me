@@ -185,7 +185,7 @@ function stepDevice(delta: number) {
   }
 }
 
-const appPalette = ["#059669", "#2563EB", "#7C3AED", "#D97706"];
+const appPalette = ["#2563eb", "#0ea5e9", "#7c3aed", "#d97706"];
 
 onMounted(() => {
   hasMounted = true;

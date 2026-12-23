@@ -7,7 +7,7 @@ const props = defineProps<{
   buckets: HourlyUsageBucket[];
 }>();
 
-const palette = ["#059669", "#2563eb", "#d97706", "#7c3aed", "#e11d48"];
+const palette = ["#2563eb", "#0ea5e9", "#d97706", "#7c3aed", "#e11d48"];
 const maxDuration = computed(() => Math.max(1, ...props.buckets.map((bucket) => bucket.totalTrackedMs)));
 const topApps = computed(() => {
   const totals = new Map<string, { label: string; duration: number }>();

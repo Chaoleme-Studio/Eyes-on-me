@@ -38,15 +38,15 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
 
 function nodeStyle(node: TreemapLayoutNode) {
   const strength = normalizeMetric(node.colorValue ?? node.value, layout.value.metricMin, layout.value.metricMax);
-  const accent = node.accent ?? "#17795e";
+  const accent = node.accent ?? "#2563eb";
   return {
     left: `${node.x}px`,
     top: `${node.y}px`,
     width: `${Math.max(node.width, 0)}px`,
     height: `${Math.max(node.height, 0)}px`,
     zIndex: `${node.depth + 1}`,
-    backgroundColor: node.hasChildren ? "#f1f3ef" : withAlpha(accent, 0.18 + strength * 0.5),
-    borderColor: node.hasChildren ? "#dfe3dd" : withAlpha(accent, 0.34 + strength * 0.42)
+    backgroundColor: node.hasChildren ? "#f1f5f9" : withAlpha(accent, 0.16 + strength * 0.45),
+    borderColor: node.hasChildren ? "#e2e8f0" : withAlpha(accent, 0.32 + strength * 0.4)
   };
 }
 
@@ -119,7 +119,7 @@ function selectNode(node: TreemapLayoutNode) {
 .large-treemap__total { display: grid; justify-items: end; gap: 3px; }
 .large-treemap__total span, .large-treemap__footer span, .large-treemap__footer small { color: var(--text-muted); font-size: 12px; }
 .large-treemap__total strong { font-size: 20px; }
-.large-treemap__stage { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: #eef1ed; }
+.large-treemap__stage { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: #f1f5f9; }
 .large-treemap__node { position: absolute; display: flex; min-width: 0; min-height: 0; flex-direction: column; justify-content: flex-end; gap: 4px; overflow: hidden; padding: 11px; border: 3px solid; border-radius: 7px; color: var(--text); text-align: left; cursor: pointer; transition: border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out), transform 150ms var(--ease-out); }
 .large-treemap__node.is-group { justify-content: flex-start; }
 .large-treemap__node:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }

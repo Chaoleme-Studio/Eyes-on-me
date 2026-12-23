@@ -11,14 +11,14 @@ pub struct CategoryMatch {
 
 pub fn built_in_category_meta(key: &str) -> (&'static str, &'static str) {
     match key {
-        "development" => ("开发工具", "#17795e"),
-        "browser" => ("网页浏览", "#3d6f91"),
-        "communication" => ("沟通协作", "#d3604c"),
-        "productivity" => ("文档效率", "#b8871b"),
-        "creative" => ("设计创作", "#7866a9"),
-        "media" => ("影音娱乐", "#a05b7a"),
-        "system" => ("系统工具", "#6d7470"),
-        _ => ("其他", "#9aa19d"),
+        "development" => ("开发工具", "#2563eb"),
+        "browser" => ("网页浏览", "#0ea5e9"),
+        "communication" => ("沟通协作", "#e11d48"),
+        "productivity" => ("文档效率", "#d97706"),
+        "creative" => ("设计创作", "#7c3aed"),
+        "media" => ("影音娱乐", "#db2777"),
+        "system" => ("系统工具", "#64748b"),
+        _ => ("其他", "#94a3b8"),
     }
 }
 
@@ -243,6 +243,6 @@ mod tests {
 
         let obsidian = event("Obsidian", None);
         assert_eq!(classify_activity(&obsidian, &[]).key, "productivity");
-        assert_eq!(classify_activity(&obsidian, &[]).color, "#b8871b");
+        assert_eq!(classify_activity(&obsidian, &[]).color, "#d97706");
     }
 }

@@ -14,7 +14,7 @@ export function buildDeviceUsageTreemap(
     return [];
   }
 
-  const accent = "#17795e";
+  const accent = "#2563eb";
   const buckets = [...analysis.appUsage].sort((left, right) => right.totalTrackedMs - left.totalTrackedMs);
   if (buckets.length === 0) {
     return [];
