@@ -187,6 +187,30 @@ export interface FocusMetrics {
   topInterrupters: InterrupterStat[];
 }
 
+export interface SemanticUsageBucket {
+  key: string;
+  label: string;
+  totalTrackedMs: number;
+  eventCount: number;
+}
+
+export interface AppTransitionStat {
+  fromApp: string;
+  toApp: string;
+  count: number;
+}
+
+export interface RhythmSummary {
+  peakHour?: number | null;
+  peakHourMs: number;
+  weekdayMs: number;
+  weekendMs: number;
+  activeDays: number;
+  avgDailyMs: number;
+  firstActiveLocal?: string | null;
+  lastActiveLocal?: string | null;
+}
+
 export type ReviewGranularity = "week" | "month";
 
 export interface WeeklyEffortBucket {
@@ -257,6 +281,9 @@ export interface AnalysisOverviewResponse {
   topBrowserUsage: BrowserUsageBucket[];
   categoryUsage: CategoryUsageBucket[];
   projectUsage?: ProjectUsageBucket[];
+  semanticUsage?: SemanticUsageBucket[];
+  topTransitions?: AppTransitionStat[];
+  rhythmSummary?: RhythmSummary;
   focusMetrics?: FocusMetrics;
   hourlyUsage: HourlyUsageBucket[];
   dailyUsage: DailyUsageBucket[];
@@ -280,6 +307,9 @@ export interface DeviceAnalysisResponse {
   browserUsage: BrowserUsageBucket[];
   categoryUsage: CategoryUsageBucket[];
   projectUsage?: ProjectUsageBucket[];
+  semanticUsage?: SemanticUsageBucket[];
+  topTransitions?: AppTransitionStat[];
+  rhythmSummary?: RhythmSummary;
   focusMetrics?: FocusMetrics;
   hourlyUsage: HourlyUsageBucket[];
   dailyUsage: DailyUsageBucket[];

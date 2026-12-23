@@ -194,6 +194,7 @@ code, pre { font-family: "JetBrains Mono", "SFMono-Regular", ui-monospace, Conso
   transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease, transform 140ms var(--ease-out);
 }
 .sidebar-action-btn.is-icon, .theme-toggle { flex: 0 0 34px; padding: 0; }
+.mobile-only { display: none; }
 .sidebar-action-btn:active, .theme-toggle:active { transform: scale(0.96); }
 @media (hover: hover) and (pointer: fine) {
   .sidebar-action-btn:hover, .theme-toggle:hover { border-color: var(--line-strong); color: var(--text); }
@@ -497,6 +498,19 @@ code, pre { font-family: "JetBrains Mono", "SFMono-Regular", ui-monospace, Conso
 .interrupter-pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .interrupter-pills span { padding: 4px 10px; border-radius: 999px; background: var(--surface-soft); color: var(--text-secondary); font-size: 11px; font-weight: 550; }
 
+.analytics-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.rhythm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.rhythm-grid > div { display: grid; gap: 3px; padding: 12px; border-radius: var(--radius-sm); background: var(--surface-soft); }
+.rhythm-grid small { color: var(--text-muted); font-size: 11px; }
+.rhythm-grid strong { font-size: 18px; font-weight: 700; }
+.rhythm-grid span { color: var(--text-secondary); font-size: 11px; }
+.transition-list { display: grid; }
+.transition-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; border-top: 1px solid var(--line); }
+.transition-row:first-child { border-top: 0; }
+.transition-pair { display: inline-flex; min-width: 0; align-items: center; gap: 6px; font-size: 12px; }
+.transition-pair strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.transition-pair svg { flex: 0 0 auto; color: var(--text-muted); }
+
 /* ── Charts ──────────────────────────────────────────────────────────────── */
 .hourly-chart { display: grid; gap: 14px; }
 .hourly-chart__legend { display: flex; min-height: 20px; flex-wrap: wrap; gap: 8px 16px; }
@@ -608,7 +622,7 @@ code, pre { font-family: "JetBrains Mono", "SFMono-Regular", ui-monospace, Conso
 .domain-summary > div span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ── Reports, Period Reviews, Git ────────────────────────────────────────── */
-.report-layout { display: grid; grid-template-columns: minmax(0, 1fr) 270px; align-items: start; gap: 18px; }
+.report-layout { display: grid; grid-template-columns: minmax(0, 1fr) 288px; align-items: start; gap: 18px; }
 .report-editor textarea {
   width: 100%;
   min-height: 520px;
@@ -635,8 +649,8 @@ code, pre { font-family: "JetBrains Mono", "SFMono-Regular", ui-monospace, Conso
 .report-meta dl div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 12px; }
 .report-meta dt { color: var(--text-muted); }
 .report-meta dd { margin: 0; color: var(--text); text-align: right; }
-.report-history-controls { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr); align-items: center; gap: 6px; }
-.report-history-controls span { text-align: center; font-size: 11px; }
+.report-history-controls { display: grid; width: 100%; grid-template-columns: 1fr; gap: 6px; }
+.report-history-controls span { text-align: center; font-size: 11px; color: var(--text-muted); }
 .report-history { display: grid; width: 100%; max-height: 240px; overflow-y: auto; border-top: 1px solid var(--line); }
 .report-history > button {
   display: flex;
@@ -1010,7 +1024,7 @@ code, pre { font-family: "JetBrains Mono", "SFMono-Regular", ui-monospace, Conso
   .metric-grid--period { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .metric-card:nth-child(4) { border-left: 0; border-top: 1px solid var(--line); }
   .metric-card:nth-child(5), .metric-card:nth-child(6) { border-top: 1px solid var(--line); }
-  .dashboard-grid { grid-template-columns: 1fr; }
+  .dashboard-grid, .analytics-trio { grid-template-columns: 1fr; }
   .media-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .diagnostics-row { grid-template-columns: 36px minmax(0, 1fr) 20px; }
   .diagnostics-row dl { grid-column: 2 / -1; grid-row: 2; }

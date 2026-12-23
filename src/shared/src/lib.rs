@@ -310,6 +310,12 @@ pub struct AnalysisOverviewResponse {
     #[serde(default)]
     pub project_usage: Vec<ProjectUsageBucket>,
     #[serde(default)]
+    pub semantic_usage: Vec<SemanticUsageBucket>,
+    #[serde(default)]
+    pub top_transitions: Vec<AppTransitionStat>,
+    #[serde(default)]
+    pub rhythm_summary: RhythmSummary,
+    #[serde(default)]
     pub focus_metrics: FocusMetrics,
     pub hourly_usage: Vec<HourlyUsageBucket>,
     pub daily_usage: Vec<DailyUsageBucket>,
@@ -337,6 +343,12 @@ pub struct DeviceAnalysisResponse {
     pub category_usage: Vec<CategoryUsageBucket>,
     #[serde(default)]
     pub project_usage: Vec<ProjectUsageBucket>,
+    #[serde(default)]
+    pub semantic_usage: Vec<SemanticUsageBucket>,
+    #[serde(default)]
+    pub top_transitions: Vec<AppTransitionStat>,
+    #[serde(default)]
+    pub rhythm_summary: RhythmSummary,
     #[serde(default)]
     pub focus_metrics: FocusMetrics,
     pub hourly_usage: Vec<HourlyUsageBucket>,
@@ -609,6 +621,36 @@ pub struct FocusMetrics {
     pub switches_per_hour: u32,
     pub focus_score: u8,
     pub top_interrupters: Vec<InterrupterStat>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SemanticUsageBucket {
+    pub key: String,
+    pub label: String,
+    pub total_tracked_ms: u64,
+    pub event_count: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AppTransitionStat {
+    pub from_app: String,
+    pub to_app: String,
+    pub count: usize,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RhythmSummary {
+    pub peak_hour: Option<u8>,
+    pub peak_hour_ms: u64,
+    pub weekday_ms: u64,
+    pub weekend_ms: u64,
+    pub active_days: usize,
+    pub avg_daily_ms: u64,
+    pub first_active_local: Option<String>,
+    pub last_active_local: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]

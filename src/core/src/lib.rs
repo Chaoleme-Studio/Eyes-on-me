@@ -7,6 +7,7 @@ pub mod duration;
 pub mod focus;
 pub mod git_commits;
 pub mod hourly;
+pub mod insights;
 pub mod knowledge;
 pub mod mask;
 pub mod merge;

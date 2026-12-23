@@ -68,6 +68,33 @@ const focusMetrics = computed<FocusMetrics | null>(() => {
   const fm = analysis.value?.focusMetrics;
   return fm && fm.totalTrackedMs > 0 ? fm : null;
 });
+const semanticPalette: Record<string, string> = {
+  coding: "#059669",
+  code_review: "#0d9488",
+  ai_collab: "#7c3aed",
+  writing: "#d97706",
+  reading: "#2563eb",
+  research: "#4f46e5",
+  meeting: "#e11d48",
+  chat: "#f43f5e",
+  planning: "#ca8a04",
+  design: "#9333ea",
+  audio: "#db2777",
+  video: "#ec4899",
+  entertainment: "#f97316",
+  other: "#64748b"
+};
+const semanticUsage = computed(() =>
+  (analysis.value?.semanticUsage ?? []).filter((item) => item.totalTrackedMs > 0)
+);
+const semanticTotal = computed(() =>
+  semanticUsage.value.reduce((sum, item) => sum + item.totalTrackedMs, 0)
+);
+const topTransitions = computed(() => analysis.value?.topTransitions ?? []);
+const rhythmSummary = computed(() => {
+  const r = analysis.value?.rhythmSummary;
+  return r && r.activeDays > 0 ? r : null;
+});
 const isEmpty = computed(() => !analysis.value || analysis.value.totalTrackedMs === 0);
 const deviceRows = computed(() =>
   (analysis.value?.devices ?? []).map((item) => {
@@ -212,6 +239,83 @@ watch(() => props.refreshToken, () => void loadData(true));
                 <span class="tabular-nums">{{ formatDurationLong(project.totalTrackedMs) }}</span>
                 <strong class="tabular-nums">{{ usageShare(projectTotal, project.totalTrackedMs).toFixed(0) }}%</strong>
               </div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section v-if="semanticUsage.length || rhythmSummary || topTransitions.length" class="analytics-trio">
+        <article v-if="semanticUsage.length" class="data-section">
+          <header class="section-heading">
+            <div><span class="section-kicker">Intent</span><h2>语义意图分布</h2></div>
+            <span>{{ semanticUsage.length }} 类</span>
+          </header>
+          <div class="category-breakdown">
+            <div class="category-breakdown__bar" aria-hidden="true">
+              <span
+                v-for="item in semanticUsage"
+                :key="item.key"
+                :style="{
+                  width: `${usageShare(semanticTotal, item.totalTrackedMs)}%`,
+                  backgroundColor: semanticPalette[item.key] || semanticPalette.other
+                }"
+              />
+            </div>
+            <div class="category-breakdown__list">
+              <div v-for="item in semanticUsage.slice(0, 6)" :key="item.key" class="category-breakdown__row">
+                <span class="category-breakdown__name">
+                  <i :style="{ backgroundColor: semanticPalette[item.key] || semanticPalette.other }" />
+                  {{ item.label }}
+                </span>
+                <span class="tabular-nums">{{ formatDurationLong(item.totalTrackedMs) }}</span>
+                <strong class="tabular-nums">{{ usageShare(semanticTotal, item.totalTrackedMs).toFixed(0) }}%</strong>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article v-if="rhythmSummary" class="data-section">
+          <header class="section-heading">
+            <div><span class="section-kicker">Schedule</span><h2>作息与节奏摘要</h2></div>
+            <span>{{ rhythmSummary.activeDays }} 天活跃</span>
+          </header>
+          <div class="rhythm-grid">
+            <div>
+              <small>峰值时段</small>
+              <strong class="tabular-nums">{{ rhythmSummary.peakHour != null ? `${String(rhythmSummary.peakHour).padStart(2, '0')}:00` : '—' }}</strong>
+              <span class="tabular-nums">{{ formatDurationLong(rhythmSummary.peakHourMs) }}</span>
+            </div>
+            <div>
+              <small>日均活跃</small>
+              <strong class="tabular-nums">{{ formatDurationLong(rhythmSummary.avgDailyMs) }}</strong>
+              <span>{{ rhythmSummary.firstActiveLocal || '—' }} – {{ rhythmSummary.lastActiveLocal || '—' }}</span>
+            </div>
+            <div>
+              <small>工作日</small>
+              <strong class="tabular-nums">{{ formatDurationLong(rhythmSummary.weekdayMs) }}</strong>
+              <span class="tabular-nums">{{ usageShare(rhythmSummary.weekdayMs + rhythmSummary.weekendMs, rhythmSummary.weekdayMs).toFixed(0) }}%</span>
+            </div>
+            <div>
+              <small>周末</small>
+              <strong class="tabular-nums">{{ formatDurationLong(rhythmSummary.weekendMs) }}</strong>
+              <span class="tabular-nums">{{ usageShare(rhythmSummary.weekdayMs + rhythmSummary.weekendMs, rhythmSummary.weekendMs).toFixed(0) }}%</span>
+            </div>
+          </div>
+        </article>
+
+        <article v-if="topTransitions.length" class="data-section">
+          <header class="section-heading">
+            <div><span class="section-kicker">Flow</span><h2>高频切换路径</h2></div>
+            <span>Top {{ Math.min(6, topTransitions.length) }}</span>
+          </header>
+          <div class="transition-list">
+            <div v-for="edge in topTransitions.slice(0, 6)" :key="`${edge.fromApp}->${edge.toApp}`" class="transition-row">
+              <span class="transition-pair">
+                <strong>{{ edge.fromApp }}</strong>
+                <ArrowRight :size="13" />
+                <strong>{{ edge.toApp }}</strong>
+              </span>
+              <span class="inline-chip tabular-nums">{{ edge.count }} 次</span>
             </div>
           </div>
         </article>

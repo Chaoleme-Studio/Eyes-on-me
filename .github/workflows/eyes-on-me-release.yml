@@ -46,12 +46,12 @@ jobs:
             platform: windows
             arch: arm64
             bin_ext: .exe
-          - runner: macos-14
+          - runner: macos-15
             target: aarch64-apple-darwin
             platform: darwin
             arch: arm64
             bin_ext: ""
-          - runner: macos-14
+          - runner: macos-15
             target: x86_64-apple-darwin
             platform: darwin
             arch: amd64

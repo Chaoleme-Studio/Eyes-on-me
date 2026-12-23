@@ -1,52 +1,31 @@
 # 变更记录
 
+## 2026-12-23 (`v2.0.0` 及后续文档与分析增强)
+
+### 架构与目录整理
+- 统一将所有源码收拢至 `src/`（`shared`、`core`、`capture`、`media`、`ffi`、`agent`、`server`、`web`）。
+- 整理脚本与文档目录：`_scripts/` → `scripts/`，`image/` → `docs/assets/`，`outputs/` → `docs/architecture/`，`eyes-on-me-launch-post/` → `docs/launch-post/`，`CHANGELOG.md` / `Todo.md` 移入 `docs/`。
+- 清理历史 36 MB 膨胀数据库 `DB/`、旧 `_dist/`、空 `client-desktop.spool/` 与 0 字节 `eyes-on-me.db`。
+
+### 动态库 SDK (`eyes-on-me-ffi`)
+- 新增一站式 `eyes_agent_*` API：宿主仅需调用 `eyes_agent_create` + `eyes_agent_start` 即可获得采集、隐私过滤、可选截图、离线队列、HTTP 上报与控制拉取。
+- 保留 `eyes_collector_*` 纯回调模式与无状态工具函数（`eyes_classify_event_json` 增补语义意图、`eyes_apply_privacy_json`、`eyes_compute_focus_json`、`eyes_redact_text`）。
+- 修复 GitHub Actions Release 中多平台 FFI 产物重名覆盖与漏传问题。
+
+### 上游核心能力迁移与新增分析维度
+- 迁入 `Work-Review` 纯后端模块：语义意图分类、项目归属规则引擎、专注度与打断源指标、周期复盘缓存、只读 Git 提交采集、单调时钟漂移检测、隐私遮罩几何算法、空闲硬停与尾段回补、增量记忆索引、`VACUUM INTO` 热备份。
+- 新增 3 项分析维度：**语义意图分布**（`semanticUsage`）、**作息与节奏摘要**（`rhythmSummary`）、**高频切换路径**（`topTransitions`）。
+
+### 容量治理与前端重设计
+- 针对 100 设备规模将默认心跳调整为 `60s`、默认关闭截图，并引入服务端动态下发 `CapturePolicy` 与重复 `activity_sample` 自动合并。
+- 安装 `src/web/node_modules`，重设计亮/暗双主题侧边栏控制台，新增专注度圆环、项目/语义/作息/切换路径面板、周月复盘/Git 提交标签页与容量估算。
+
 ## 2026-03-27
 
 ### 桌面采集端
+- 增加 `presence` 状态：`active`、`idle`、`locked`，补充锁屏/空闲检测与混合采集模式。
+- 扩展浏览器识别、URL 推断和域名提取能力。
 
-- 增加 `presence` 状态：`active`、`idle`、`locked`
-- 增加锁屏检测和空闲检测，避免把无人使用或锁屏时段继续算进活跃时长
-- 采集模式从纯切换驱动改为混合模式：
-  - 前台切换时立即上报
-  - 每 15 秒补样一次
-- macOS 恢复基于系统通知的前台应用切换监听
-- 降低 macOS 高频重型 AppleScript 调用频率
-- 扩展浏览器识别、URL 推断和域名提取能力
-
-### 服务端与分析
-
-- SQLite 持久化中增加 `presence` 字段
-- 新增浏览器分层聚合：
-  - 浏览器
-  - 域名
-  - 页面
-- 避免旧事件之间超长时间间隔被错误累计成连续使用时长
-- 最近活动流中过滤掉噪声较大的采样事件，保留更可读的切换记录
-- 新增 `today` 时间范围，按服务端本地时区自然日 00:00 到当前时间统计，不再等同于最近 24 小时
-
-### Web 页面
-
-- 页面文案和状态展示支持空闲、锁屏状态
-- 首页和设备分析页增加浏览器 / 域名 / 页面三级分析视图
-- 域名卡片支持展开页面级明细，查看同一域名下各页面分别停留了多久
-- 修复“正在使用多久”误显示为超长连续时长的问题，改为显示最近上报时效
-- 优化域名分析卡片中右侧占比列的布局
-- 时间范围筛选新增“今天”
-
-### 打包与开发
-
-- 新增 `run-web-dev.sh`，支持本地直接启动 Vite 开发服务器
-- 新增 `run-dev.sh`，用于快速查看本地开发启动方式
-- bundle 中的 agent 默认静默读取配置，不再每次交互提示
-- bundle 启动脚本统一在 bundle 根目录执行
-- `client-server` 现在会在构建时直接内嵌 `web/dist`，发布包不再依赖额外复制的 `web/dist`
-- 服务端默认监听地址改为 `0.0.0.0:8787`，裸二进制默认即可用于局域网访问
-- 服务端环境变量前缀统一改为 `EYES_ON_ME_*`
-- 共享库 crate 名从旧的 `amiokay-shared` 改为 `eyes-on-me-shared`
-- 打包默认保留 bundle 目录中原有的数据库
-- 只有显式指定 `PACKAGE_COPY_DB=1` 时，才会把根目录数据库复制进 bundle
-- GitHub Actions 已同步调整为先构建前端，再编译服务端，保证发布产物内嵌的是最新页面
-
-### 后续待办
-
-- macOS 采集仍建议逐步从 AppleScript 迁移到原生 API / Accessibility 方案
+### 服务端、Web 与打包
+- SQLite 持久化增加 `presence` 字段，新增浏览器/域名/页面三级聚合与 `today` 本地自然日范围。
+- 服务端构建内嵌前端资源，环境变量前缀统一为 `EYES_ON_ME_*`。

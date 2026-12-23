@@ -459,16 +459,28 @@ impl AppState {
         }
 
         let window_start = range.window_start(now);
-        for (ev, _, _, ms) in eyes_on_me_core::duration::compute_active_segments(
+        let overview_segments = eyes_on_me_core::duration::compute_active_segments(
             &all_activities_for_overview,
             window_start,
             now,
-        ) {
+        );
+        for &(ev, _, _, ms) in &overview_segments {
             all_active_pairs.push((ev, ms));
         }
+        let local_offset = UtcOffset::current_local_offset()
+            .ok()
+            .unwrap_or(UtcOffset::UTC);
         let project_resolver =
             eyes_on_me_core::project::ProjectResolver::from_projects(&settings.project_rules);
         let project_usage = project_resolver.aggregate(&all_active_pairs, true);
+        let semantic_usage = eyes_on_me_core::insights::compute_semantic_usage(
+            &all_active_pairs,
+            &settings.category_rules,
+        );
+        let top_transitions =
+            eyes_on_me_core::insights::compute_top_transitions(&overview_segments, 8);
+        let rhythm_summary =
+            eyes_on_me_core::insights::compute_rhythm_summary(&overview_segments, local_offset);
         let focus_metrics = eyes_on_me_core::focus::compute_focus_metrics(
             &all_activities_for_overview,
             window_start,
@@ -498,6 +510,9 @@ impl AppState {
             top_browser_usage: finalize_browser_usage_map(browser_usage),
             category_usage: finalize_category_usage_map(category_usage),
             project_usage,
+            semantic_usage,
+            top_transitions,
+            rhythm_summary,
             focus_metrics,
             hourly_usage: finalize_hourly_usage(hourly_usage),
             daily_usage: finalize_daily_usage_map(daily_usage),
@@ -768,13 +783,19 @@ fn build_device_analysis_payload(
         .map(current_activity_label)
         .or_else(|| activities.last().map(current_activity_label));
 
-    let active_pairs: Vec<(&ActivityEvent, u64)> =
-        eyes_on_me_core::duration::compute_active_segments(&activities, window_start, now)
-            .into_iter()
-            .map(|(ev, _, _, ms)| (ev, ms))
-            .collect();
+    let active_segments =
+        eyes_on_me_core::duration::compute_active_segments(&activities, window_start, now);
+    let active_pairs: Vec<(&ActivityEvent, u64)> = active_segments
+        .iter()
+        .map(|&(ev, _, _, ms)| (ev, ms))
+        .collect();
     let project_resolver = eyes_on_me_core::project::ProjectResolver::from_projects(project_rules);
     let project_usage = project_resolver.aggregate(&active_pairs, true);
+    let semantic_usage =
+        eyes_on_me_core::insights::compute_semantic_usage(&active_pairs, category_rules);
+    let top_transitions = eyes_on_me_core::insights::compute_top_transitions(&active_segments, 8);
+    let rhythm_summary =
+        eyes_on_me_core::insights::compute_rhythm_summary(&active_segments, local_offset);
     let focus_metrics = eyes_on_me_core::focus::compute_focus_metrics(
         &activities,
         window_start,
@@ -800,6 +821,9 @@ fn build_device_analysis_payload(
         browser_usage: finalize_browser_usage_map(browser_usage),
         category_usage: finalize_category_usage_map(category_usage),
         project_usage,
+        semantic_usage,
+        top_transitions,
+        rhythm_summary,
         focus_metrics,
         hourly_usage: finalize_hourly_usage(hourly_usage),
         daily_usage: finalize_daily_usage_map(daily_usage),

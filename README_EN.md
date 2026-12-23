@@ -1,429 +1,124 @@
 # Eyes on Me
 
-[English](README_EN.md) | [中文](README.md)
+[中文](README.md) | [English](README_EN.md)
 
-## 1. What is this project for?
+A headless, multi-device local activity telemetry system and hot-pluggable C-ABI dynamic library SDK (`.dylib` / `.so` / `.dll`) built in Rust. Capture runs without a GUI; storage, analytics, reports, semantic memory, and fleet capture policy live in the server and web console.
 
-If you ever feel like this:
+---
 
-- You just open your browser to check something
-- Then look up and 3 hours are gone
-- You thought you were working the whole time
-- But actually, you've switched between apps, windows, web pages, and domains dozens of times
+## 1. Screenshots
 
-Then `Eyes on Me` is here to expose that.
+### Overview (Focus, Projects, Semantic Intent, Rhythm, Transition Paths)
 
-It does three things:
+![Overview](docs/assets/Home.png)
 
-- Collects current foreground app, window title, and browser context on the desktop
-- Continuously logs into the database on the server, forming device-level activity details
-- Displays "what have I been doing this time" directly in the web interface
+### Reports & Reviews (Daily / Period Reviews / Git Commits)
 
-Now you can view these pages:
+![Reports](docs/assets/Reports.png)
 
-- `/` - Home / global analysis page, showing device cards, top windows, and browser domain usage
-- `/devices/:deviceId` - Historical timeline with date/range, app/domain/category filters, pagination, screenshots, sessions, and granular deletion
-- `/devices/:deviceId/analysis` - Single device analysis page, view usage profile of a machine
-- `/reports` - Deterministic or AI-polished reports, block preferences, history, range export, and auto-export
-- `/assistant` - Record-grounded work assistant with conversation history, natural-language ranges, streamed replies, template and optional AI modes
-- `/memory` - Search activity, screenshot OCR, and report memories
-- `/media` - Agent permissions/privacy/spool diagnostics, media capacity, OCR retry, deletion, and cleanup
-- `/settings` - Historical category rules, multi-segment working hours, report preferences, and settings backup/restore
+### Rules & Backup (Fleet Policy, Projects, Hot Backup, Incremental Reindex)
 
-The analysis page supports these time ranges:
+![Settings](docs/assets/Settings.png)
 
-- `3h`
-- `6h`
-- `today`
-- `1d`
-- `1w`
-- `1m`
-- `all`
+---
 
-In one sentence:
-
-**This is not just a "monitoring demo". This is a Rust monolithic project that turns your computer usage trajectory into something you can view, replay, and analyze.**
-
-Recording can be paused or resumed per device from the Dashboard. The Agent checks the lightweight control endpoint every five seconds and persists the last applied state; foreground and tab changes remain native event-driven and do not start AppleScript or high-frequency helper processes.
-
-## 2. Screenshots
-
-All screenshots are stored in [`image/`](image/):
-
-### Home / Global Analysis
-
-![Home](docs/assets/Home.png)
-
-### Device Detail
-
-![Detail](docs/assets/Detail.png)
-
-### Device Analysis
-
-![Analyze](docs/assets/Analyze.png)
-
-## 3. How to operate
-
-### Usage
-
-Download the release directly. On first run, the desktop collector will generate a JSON config file by default.
-
-All commands below are executed in this directory:
-
-```bash
-cd /Users/wong/Code/RustLang/Eyes_on_me
-```
-
-### Start the server
-
-```bash
-# Local
-./scripts/run-server.sh
-
-# For LAN / public access
-./scripts/run-server-public.sh
-```
-
-Default address:
-
-- Default listen address: `127.0.0.1:5010` (local access only)
-- Local access URL: `http://127.0.0.1:5010`
-- Default database file: `DB/eyes-on-me.db`
-- The server binary embeds the web UI by default, so it does not require an external `src/src/web/dist`
-
-The server stores sortable timestamps as fixed-millisecond UTC values, while `today`, daily summaries, and work schedules still use the server's local timezone. On the first upgraded startup, legacy RFC3339 offset variants are normalized transactionally and recorded in `eyes_on_me_schema_migrations`. Instants do not change, but backing up `DB/eyes-on-me.db` before an important upgrade is still recommended.
-
-Agent write endpoints require a Bearer Token. The development default is `dev-agent-token`; use the same long random value on both sides for LAN or public deployments:
-
-```bash
-EYES_ON_ME_AGENT_API_TOKEN='replace-with-a-long-random-agent-token' \
-EYES_ON_ME_DASHBOARD_TOKEN='replace-with-a-long-random-dashboard-token' \
-./scripts/run-server-public.sh
-
-AGENT_API_TOKEN='replace-with-a-long-random-agent-token' \
-AGENT_SERVER_API_BASE_URL='http://server-address:5010' \
-./scripts/run-agent.sh
-```
-
-`run-server-public.sh` listens on `0.0.0.0` and requires both tokens to contain at least 24 characters. Dashboard login uses an `HttpOnly`, `SameSite=Strict` cookie. Set `EYES_ON_ME_SECURE_COOKIE=1` behind HTTPS; a VPN or HTTPS reverse proxy is still recommended.
-
-### Start the desktop collector
-
-```bash
-./scripts/run-agent.sh
-```
-
-Screenshots are disabled by default. When enabled, they are captured only for active foreground changes; idle, locked, `anonymize`, and `skip` activity never produces screenshots. The default output is an active-window JPEG capped at 1920 pixels wide:
-
-```bash
-EYES_ON_ME_SCREENSHOTS=1 EYES_ON_ME_SCREENSHOT_COOLDOWN_SECS=30 ./scripts/run-agent.sh
-```
-
-The Agent atomically writes each event and its bound screenshot to `eyes-on-me-agent.spool` before upload. Failed deliveries survive restarts and are removed only after both uploads succeed. The default spool cap is 512MB.
-
-The server runs bounded-concurrency OCR with `tesseract`, stores originals under `DB/media`, and generates independent JPEG thumbnails. Similar images reuse OCR. The default retention is 7 days with a 2GB media cap, configurable with `EYES_ON_ME_MEDIA_RETENTION_DAYS` and `EYES_ON_ME_MEDIA_TOTAL_MAX_BYTES`. Set `EYES_ON_ME_OCR_COMMAND=off` to disable OCR, `EYES_ON_ME_OCR_LANGUAGE=eng+chi_sim` for installed language packs, or `EYES_ON_ME_OCR_REDACT_TERMS=token,password` to redact matching OCR lines before storage/indexing.
-
-AI report polishing and embeddings are optional. Without them, deterministic reports and SQLite full-text memory search still work:
-
-```bash
-EYES_ON_ME_AI_BASE_URL='https://api.openai.com/v1' \
-EYES_ON_ME_AI_API_KEY='your-api-key' \
-EYES_ON_ME_AI_MODEL='your-chat-model' \
-EYES_ON_ME_EMBEDDING_MODEL='your-embedding-model' \
-./scripts/run-server.sh
-```
-
-Optional screenshot mirroring supports WebDAV and S3/MinIO. Local storage remains authoritative, while remote failures are visible and retryable:
-
-```bash
-EYES_ON_ME_REMOTE_PROVIDER=webdav \
-EYES_ON_ME_WEBDAV_URL='https://dav.example.com/archive' \
-EYES_ON_ME_WEBDAV_USERNAME='user' \
-EYES_ON_ME_WEBDAV_PASSWORD='password' \
-./scripts/run-server.sh
-
-EYES_ON_ME_REMOTE_PROVIDER=s3 \
-EYES_ON_ME_S3_ENDPOINT='https://s3.example.com' \
-EYES_ON_ME_S3_BUCKET='activity-archive' \
-EYES_ON_ME_S3_REGION='us-east-1' \
-EYES_ON_ME_S3_ACCESS_KEY='access-key' \
-EYES_ON_ME_S3_SECRET_KEY='secret-key' \
-./scripts/run-server.sh
-```
-
-Set `EYES_ON_ME_INTEGRATION_TOKEN` to enable the authenticated JSON-RPC MCP endpoint at `POST /mcp`. It exposes current context, timeline, work sessions, memory search, reports, and media status without giving integrations direct SQLite access.
-
-To temporarily change the server address:
-
-```bash
-AGENT_SERVER_API_BASE_URL=http://127.0.0.1:5010 ./scripts/run-agent.sh
-```
-
-### Open the page
+## 2. Repository Layout
 
 ```text
-http://127.0.0.1:5010/
+Eyes_on_me/
+├── Cargo.toml                 # Rust workspace
+├── src/
+│   ├── shared/                # eyes-on-me-shared: wire DTOs and contracts
+│   ├── core/                  # eyes-on-me-core: pure domain logic (privacy, semantic, focus, insights, projects, git)
+│   ├── capture/               # eyes-on-me-capture: headless OS watcher (macOS/Windows/Linux)
+│   ├── media/                 # eyes-on-me-media: screenshots, dHash, OCR, durable spool, HTTP transport
+│   ├── ffi/                   # eyes-on-me-ffi: drop-in C-ABI cdylib, header, examples
+│   ├── agent/                 # eyes-on-me-agent: thin headless daemon (formerly client-desktop)
+│   ├── server/                # eyes-on-me-server: Axum server + SQLite + MCP (formerly client-server)
+│   └── web/                   # Vue 3 + TypeScript + Vite console (light/dark themes)
+├── scripts/                   # Dev, packaging, and isolated acceptance scripts
+├── docs/                      # Docs, CHANGELOG, Todo, architecture specs, screenshots
+└── .github/workflows/         # CI and multi-platform Release (including FFI SDK)
 ```
 
-You can switch directly on the home page:
+---
 
-- Last 3 hours
-- Last 6 hours
-- Today
-- Last 1 day
-- Last 1 week
-- Last 1 month
-- All history
+## 3. Analytics Dimensions
 
-### Local frontend development
+- **Time breakdown**: total active, scheduled work hours, after-hours, browser, idle, and locked durations.
+- **Apps & windows**: app-level totals with drill-down drawers per window/tab.
+- **Browser hierarchy**: `browser -> domain -> page` durations and session counts.
+- **Categories & rules**: ~140 built-in domains / ~70 apps, overridden by user rules.
+- **Semantic intent breakdown**: `coding`, `code_review`, `ai_collab`, `writing`, `reading`, `research`, `meeting`, `chat`, `planning`, `design`, `audio`, `video`, `entertainment`.
+- **Project attribution**: equals/contains/bounded-regex rules over app, title, domain, URL path, and executable path.
+- **Focus metrics**: focus score (0–100), longest/average focus, deep focus blocks (≥25m), switches/hour, top short interrupters.
+- **Daily rhythm summary**: peak hour, active days, average daily duration, weekday vs weekend split, first/last local active times.
+- **Top transition paths**: most frequent cross-app switch pairs (`App A -> App B`) within a 30-minute window.
+- **Period reviews & Git**: cached weekly/monthly reviews with deltas and read-only local Git commits.
 
-```bash
-./scripts/run-web-dev.sh
-```
+---
 
-Frontend development URL:
-
-- `http://127.0.0.1:5173`
-
-Vite already proxies `/api` and `/health` to the local server at `http://127.0.0.1:5010`.
-
-If you want to force the server to read a specific external static directory, you can still override it:
+## 4. Self-Hosting & Local Use
 
 ```bash
-EYES_ON_ME_WEB_DIST=/absolute/path/to/src/web/dist ./scripts/run-server.sh
-```
+# Build frontend
+cd src/web && pnpm install && pnpm build && cd ../..
 
-### Local development mode
-
-You no longer need to package the project every time before testing.
-
-Open 3 terminals:
-
-```bash
-# Terminal 1: server
+# Start server (default http://127.0.0.1:5010, DB/eyes-on-me.db)
 ./scripts/run-server.sh
 
-# Terminal 2: desktop collector
+# Start local agent in another terminal
 ./scripts/run-agent.sh
-
-# Terminal 3: frontend dev server
-./scripts/run-web-dev.sh
 ```
 
-Then open:
+For Vite hot reload: `./scripts/run-web-dev.sh` (`http://127.0.0.1:5173`).
 
-- `http://127.0.0.1:5173`
+### Scaling to 100+ Devices
 
-If you only want the startup summary:
+- Default heartbeat is `60s` (configurable `10–600s`), idle timeout `300s`, screenshots **disabled by default**.
+- Duplicate consecutive `activity_sample` events are coalesced on ingest within `coalesceWindowSecs` (default `180s`).
+- Edit **Fleet Policy** under Settings to push live policy updates via `/api/agent/control/{device_id}` with a built-in 100-device daily storage estimator.
+- Hot backup via `POST /api/backup` (`VACUUM INTO` + SHA256), incremental memory reindex via `POST /api/memory/reindex?mode=incremental`.
+- Run isolated end-to-end checks: `bash scripts/test-acceptance.sh`.
+
+---
+
+## 5. External Teams & Custom Clients
 
 ```bash
-./scripts/run-dev.sh
+EYES_ON_ME_AGENT_API_TOKEN='long-random-token-24-plus-chars' \
+EYES_ON_ME_DASHBOARD_TOKEN='long-random-token-24-plus-chars' \
+EYES_ON_ME_INTEGRATION_TOKEN='long-random-token-24-plus-chars' \
+EYES_ON_ME_SECURE_COOKIE=1 \
+./scripts/run-server-public.sh
 ```
 
-### One-click packaging
+Agent HTTP contract (`Authorization: Bearer <AGENT_API_TOKEN>`, unique `deviceId` per device):
+`POST /api/agent/activity`, `POST /api/agent/status`, `POST /api/agent/diagnostics`, `GET/POST /api/agent/control/{device_id}`, `POST /api/agent/screenshots/{event_id}`.
 
-```bash
-./scripts/package.sh
+---
+
+## 6. Using the Drop-In Dynamic Library SDK (`eyes-on-me-ffi`)
+
+Download the matching asset from GitHub Releases:
+`Eyes_on_me-ffi-linux-{amd64,arm64}.so`, `Eyes_on_me-ffi-darwin-{arm64,amd64}.dylib`, `Eyes_on_me-ffi-windows-{amd64,arm64}.dll`, plus `Eyes_on_me-ffi-eyes_on_me.h`.
+
+Host apps only need two calls for turnkey capture + privacy + offline spool + HTTP upload (no callback required):
+
+```c
+EyesAgentHandle *agent = eyes_agent_create(config_json, NULL, NULL, &err);
+eyes_agent_start(agent, &err);
+/* ... */
+eyes_agent_stop(agent);
+eyes_agent_destroy(agent);
 ```
 
-### Full acceptance
+See [src/ffi/examples/host_demo.py](src/ffi/examples/host_demo.py) and [src/ffi/README.md](src/ffi/README.md). Lower-level `eyes_collector_*` and stateless helpers (`eyes_classify_event_json`, `eyes_apply_privacy_json`, `eyes_compute_focus_json`, `eyes_redact_text`) are exported in the same library.
 
-Build once, then run the isolated acceptance suite. It uses a temporary SQLite database, media directory, and `127.0.0.1:18787`, then cleans up without touching production data:
+Notes: match OS & CPU architecture; on macOS, TCC permissions attach to the **host application**; free returned strings via `eyes_string_free`; prefer hot JSON policy updates + a versioned supervisor/plugin slot over in-process `dlclose` hot-swapping.
 
-```bash
-cargo build --workspace
-./scripts/test-acceptance.sh
-```
+---
 
-Default output to:
+## 7. License
 
-- `_dist/eyes-on-me-bundle-<host-target>`
-
-Current packaging behavior:
-
-- `eyes-on-me-server` embeds `src/src/web/dist` directly during build
-- The bundle no longer copies a separate `src/src/web/dist` directory by default
-- Preserves the existing `DB/eyes-on-me.db` inside the bundle by default
-- No longer force-copies the root `DB/eyes-on-me.db` into the bundle by default
-- If you explicitly want to package the root database into the bundle:
-
-```bash
-PACKAGE_COPY_DB=1 ./scripts/package.sh
-```
-
-To specify platform:
-
-```bash
-TARGET_TRIPLE=x86_64-unknown-linux-gnu ./scripts/package-target.sh
-```
-
-## Current Linux collection notes
-
-> Using Linux, what interface do you need (dog)
-
-Linux is no longer a stub, it already has the first version of foreground window collection.
-
-Current conditions:
-
-- Requires graphical desktop environment
-- Requires `xprop`
-- More suitable for X11 / XWayland
-
-Current capabilities:
-
-- Identify foreground app
-- Identify window title
-- In browser scenarios, try to infer domain from page title
-- Report to server and aggregate into the home page / per-device analysis page
-
-Current limitations:
-
-- Browser domain recognition is not as complete as macOS
-- Pure Wayland native window scenarios need further compatibility improvement
-- When upgrading to new version for the first time, if the directory only has old `amiokay.db`, the server will automatically migrate to new `eyes-on-me.db`
-
-## 4. Technical implementation
-
-### Server
-
-The server is a Rust process responsible for:
-
-- Hosting Vue static pages
-- Receiving `eyes-on-me-agent` reports
-- Writing to SQLite
-- Providing summary/detail/analysis APIs
-- Providing arbitrary-range timelines, sessions, follow-up clues, pagination, and transactional bulk deletion
-- Validating originals, generating thumbnails, bounded/similarity-aware OCR, retention/capacity cleanup, and granular deletion
-- Generating editable reports and optional embedding-backed memories
-- Managing historical category backfill, multi-segment schedules, report blocks, assistant history, and settings backups
-- Optionally mirroring media to WebDAV/S3 and serving an independently authenticated MCP boundary
-- Protecting dashboard APIs, media, SSE, reports, and memory with cookie auth
-- Pushing latest snapshots to browser via SSE
-
-Main technologies:
-
-- `Rust`
-- `axum`
-- `tokio`
-- `sqlx`
-- `SQLite`
-- `tower-http`
-- `SSE`
-
-Main APIs:
-
-- `GET /health`
-- `GET /api/current`
-- `GET /api/devices`
-- `GET /api/devices/:deviceId`
-- `GET /api/timeline?date=...&deviceId=...&app=...&domain=...&category=...`
-- `GET /api/sessions?date=...&deviceId=...`
-- `POST /api/activities/bulk-delete`
-- `GET /api/analysis?range=...`
-- `GET /api/devices/:deviceId/analysis?range=...`
-- `PUT /api/devices/:deviceId/recording`
-- `GET /api/stream`
-- `POST /api/auth/login`
-- `POST /api/agent/screenshots/:eventId`
-- `GET /api/devices/:deviceId/screenshots`
-- `GET /api/screenshots/:screenshotId/thumbnail`
-- `DELETE /api/screenshots/:screenshotId`
-- `POST /api/screenshots/:screenshotId/ocr`
-- `DELETE /api/activities/:eventId`
-- `GET /api/media/status`
-- `POST /api/media/cleanup`
-- `GET /api/export/activities?format=csv|json`
-- `GET|PUT /api/reports/:date`
-- `POST /api/reports/:date/generate`
-- `GET /api/reports?start=...&end=...`
-- `GET /api/reports/export?start=...&end=...`
-- `GET /api/memory`
-- `POST /api/memory/reindex`
-- `GET|PUT /api/settings/review`
-- `GET /api/assistant/conversations`
-- `POST /api/assistant/stream`
-- `GET /api/media/remote`
-- `POST /mcp`
-- `POST /api/agent/activity`
-- `POST /api/agent/status`
-
-### Frontend
-
-The frontend is a lightweight Vue workbench, not a fancy admin panel, just for "viewing data".
-
-Main technologies:
-
-- `Vite`
-- `Vue 3`
-- `TypeScript`
-- `vue-router`
-
-Current frontend capabilities:
-
-- Home / global analysis
-- Single device details
-- Single device analysis
-- Time range switching
-- SSE auto-refresh
-- Historical timeline/viewer, OCR search, combined filters, sessions, and granular deletion
-- Device recording controls, report history/preferences, assistant history/streaming, and memory search
-- Category/schedule settings, backup/restore, and remote mirror diagnostics
-
-### Desktop collector
-
-`eyes-on-me-agent` is also written in Rust.
-
-Platform implementations:
-
-- macOS: native `NSWorkspace` + `AXObserver` + Accessibility/CoreGraphics fallback, with no runtime AppleScript
-- Windows: real-time switching + periodic sampling
-- Linux: `xprop` polling
-
-Collection process:
-
-1. Read current foreground app and window info
-2. In browser scenarios, supplement page title / URL / domain as much as possible
-3. Detect idle / locked state separately so active time is cut off correctly
-4. Apply `record`, `anonymize`, or `skip` privacy rules locally
-5. Persist the event and optional screenshot to the disk spool, then upload in order
-6. Server writes to DB, webpage updates automatically
-
-Current collection mode:
-
-- Foreground switches are reported immediately
-- Long stays get sampled every 15 seconds
-- Analysis caps long gaps so sparse historical data does not accidentally become all-day activity
-
-### Why SSE instead of WebSocket
-
-The current chain is actually simple:
-
-- `eyes-on-me-agent -> eyes-on-me-server` uses HTTP POST
-- `eyes-on-me-server -> browser` uses SSE
-
-The reasons are simple:
-
-- The page is mainly for viewing data, not bidirectional real-time collaboration
-- Browser only needs to continuously receive pushes
-- SSE is light enough and easier to maintain
-
-If we need to do control commands, remote operations, bidirectional communication in the future, we can add WebSocket then.
-
-## 社区
-
-[LINUX DO](https://linux.do/)
-
-## License
-
-This project no longer uses GPL.
-
-It is now released under the custom license in the repository root:
-
-- Only natural persons may use, copy, modify, and distribute it for personal, non-commercial purposes
-- If you modify it, distribute it, or deploy it for others to use over a network, you must provide the corresponding source code
-- Derivative works must remain under the same license
-- Any commercial use, internal company use, client work, paid service, SaaS, deployment, or support requires separate written commercial authorization
-
-This means the project is `source-available`, not an OSI-approved open source project.
-
-See [LICENSE](/Users/wong/Code/RustLang/Eyes_on_me/LICENSE) for the full terms.
+See [LICENSE](LICENSE) and [docs/CHANGELOG.md](docs/CHANGELOG.md).
