@@ -8,6 +8,7 @@ import {
   LogOut,
   MonitorDot,
   Moon,
+  Radio,
   Settings,
   Sun,
   Wifi,
@@ -149,6 +150,7 @@ onBeforeUnmount(() => {
       <nav class="app-nav" aria-label="主导航">
         <span class="nav-group-label">监控</span>
         <RouterLink to="/"><MonitorDot :size="16" /><span>活动概览</span></RouterLink>
+        <RouterLink to="/live"><Radio :size="16" /><span>实时监控</span></RouterLink>
         <RouterLink to="/media"><FileImage :size="16" /><span>采集诊断</span></RouterLink>
 
         <span class="nav-group-label">回顾</span>

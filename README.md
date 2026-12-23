@@ -12,6 +12,10 @@
 
 ![活动概览](docs/assets/Home.png)
 
+### 实时监控（多设备当前访问状态、展开历史轨迹、实时抓取流）
+
+![实时监控](docs/assets/Live.png)
+
 ### 日报与复盘（每日日报 / 周月复盘 / 本地 Git 提交）
 
 ![日报与复盘](docs/assets/Reports.png)
@@ -137,9 +141,9 @@ EYES_ON_ME_SECURE_COOKIE=1 \
 ## 6. DLL / dylib / so 动态库 SDK 怎么用
 
 从 GitHub Releases 下载对应平台/架构的产物：
-- Linux：`Eyes_on_me-ffi-linux-{amd64,arm64}.so`
-- macOS：`Eyes_on_me-ffi-darwin-{arm64,x64}.dylib`
-- Windows：`Eyes_on_me-ffi-windows-{amd64,arm64}.dll`
+- Windows：`Eyes_on_me-ffi-windows-amd64.dll`（x86_64）
+- macOS：`Eyes_on_me-ffi-darwin-arm64.dylib`（Apple Silicon ARM64）
+- Linux：`Eyes_on_me-ffi-linux-{amd64,arm64}.so`（x86_64 / ARM64）
 - 头文件与说明：`Eyes_on_me-ffi-eyes_on_me.h`、`Eyes_on_me-ffi-README.md`
 
 ### 方式 A：零代码一站式托管模式（推荐）

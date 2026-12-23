@@ -12,6 +12,10 @@ A headless, multi-device local activity telemetry system and hot-pluggable C-ABI
 
 ![Overview](docs/assets/Home.png)
 
+### Live Fleet Monitor (50–100+ Devices, Inline History & Live Stream)
+
+![Live Fleet Monitor](docs/assets/Live.png)
+
 ### Reports & Reviews (Daily / Period Reviews / Git Commits)
 
 ![Reports](docs/assets/Reports.png)
@@ -101,7 +105,7 @@ Agent HTTP contract (`Authorization: Bearer <AGENT_API_TOKEN>`, unique `deviceId
 ## 6. Using the Drop-In Dynamic Library SDK (`eyes-on-me-ffi`)
 
 Download the matching asset from GitHub Releases:
-`Eyes_on_me-ffi-linux-{amd64,arm64}.so`, `Eyes_on_me-ffi-darwin-{arm64,amd64}.dylib`, `Eyes_on_me-ffi-windows-{amd64,arm64}.dll`, plus `Eyes_on_me-ffi-eyes_on_me.h`.
+`Eyes_on_me-ffi-windows-amd64.dll`, `Eyes_on_me-ffi-darwin-arm64.dylib`, `Eyes_on_me-ffi-linux-{amd64,arm64}.so`, plus `Eyes_on_me-ffi-eyes_on_me.h`.
 
 Host apps only need two calls for turnkey capture + privacy + offline spool + HTTP upload (no callback required):
 

@@ -14,7 +14,7 @@ use sqlx::SqlitePool;
 use time::{Duration as TimeDuration, OffsetDateTime, UtcOffset};
 use tokio::sync::{Semaphore, broadcast};
 
-const RECENT_ACTIVITY_LIMIT: usize = 20;
+const RECENT_ACTIVITY_LIMIT: usize = 200;
 const DEVICE_ACTIVITY_LIMIT: i64 = 50;
 const ANALYSIS_TOP_LIMIT: usize = 50;
 const MAX_ACTIVITY_CONTINUITY: TimeDuration = TimeDuration::seconds(120);
@@ -325,9 +325,21 @@ impl AppState {
             .map(|status| (status.device_id.clone(), status))
             .collect::<HashMap<_, _>>();
 
-        let mut devices = Vec::new();
+        let recording_by_device = crate::db::load_all_recording_states(&self.pool).await?;
+        let now = OffsetDateTime::now_utc();
+        let mut devices = Vec::with_capacity(snapshot.devices.len());
         for device in snapshot.devices {
-            let recording = crate::db::load_recording_state(&self.pool, &device.device_id).await?;
+            let recording = recording_by_device
+                .get(&device.device_id)
+                .cloned()
+                .unwrap_or_else(|| eyes_on_me_shared::DeviceRecordingState {
+                    device_id: device.device_id.clone(),
+                    desired_enabled: true,
+                    applied_enabled: None,
+                    revision: 0,
+                    updated_at: now,
+                    acknowledged_at: None,
+                });
             devices.push(DeviceOverview {
                 latest_status: status_by_device.get(&device.device_id).cloned(),
                 recording,

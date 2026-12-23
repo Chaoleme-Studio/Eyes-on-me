@@ -4,6 +4,7 @@ import { DEFAULT_ANALYSIS_RANGE, normalizeAnalysisRange } from "./lib/analysis-r
 import DeviceAnalysisView from "./views/DeviceAnalysisView.vue";
 import DeviceDetailView from "./views/DeviceDetailView.vue";
 import HomeView from "./views/HomeView.vue";
+import LiveView from "./views/LiveView.vue";
 import MemoryView from "./views/MemoryView.vue";
 import ReportsView from "./views/ReportsView.vue";
 import MediaView from "./views/MediaView.vue";
@@ -17,6 +18,11 @@ export const router = createRouter({
       path: "/",
       name: "analysis-overview",
       component: HomeView
+    },
+    {
+      path: "/live",
+      name: "live-monitor",
+      component: LiveView
     },
     {
       path: "/devices/:deviceId",

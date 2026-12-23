@@ -65,7 +65,7 @@ export function activityDurationMs(activity: ActivityEvent, nowMs: number): numb
   return Math.max(0, nowMs - new Date(activity.ts).getTime());
 }
 
-export function isFreshActivity(activity: ActivityEvent, nowMs: number, maxAgeMs = 35_000): boolean {
+export function isFreshActivity(activity: ActivityEvent, nowMs: number, maxAgeMs = 240_000): boolean {
   return activityDurationMs(activity, nowMs) <= maxAgeMs;
 }
 

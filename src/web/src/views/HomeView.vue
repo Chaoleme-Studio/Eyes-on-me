@@ -374,7 +374,7 @@ watch(() => props.refreshToken, () => void loadData(true));
         <article class="data-section">
           <header class="section-heading">
             <div><span class="section-kicker">Devices</span><h2>在线设备</h2></div>
-            <span>{{ deviceRows.length }} 台</span>
+            <RouterLink to="/live" class="inline-chip">实时监控 ({{ deviceRows.length }}) →</RouterLink>
           </header>
           <div class="device-list">
             <article v-for="device in deviceRows" :key="device.deviceId" class="device-row">

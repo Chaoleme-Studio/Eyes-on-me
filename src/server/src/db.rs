@@ -30,7 +30,7 @@ pub async fn connect(database_url: &str) -> anyhow::Result<SqlitePool> {
         .disable_statement_logging();
 
     let pool = SqlitePoolOptions::new()
-        .max_connections(5)
+        .max_connections(8)
         .connect_with(options)
         .await
         .with_context(|| format!("failed to connect to database at {database_url}"))?;
@@ -40,6 +40,8 @@ pub async fn connect(database_url: &str) -> anyhow::Result<SqlitePool> {
     }
     sqlx::query("PRAGMA synchronous = NORMAL;").execute(&pool).await.ok();
     sqlx::query("PRAGMA busy_timeout = 5000;").execute(&pool).await.ok();
+    sqlx::query("PRAGMA cache_size = -64000;").execute(&pool).await.ok();
+    sqlx::query("PRAGMA temp_store = MEMORY;").execute(&pool).await.ok();
     sqlx::query("PRAGMA foreign_keys = ON;").execute(&pool).await.ok();
 
     migrate(&pool).await?;
@@ -83,7 +85,7 @@ pub async fn load_snapshot(pool: &SqlitePool) -> anyhow::Result<DashboardSnapsho
         FROM activity_log
         WHERE kind != 'activity_sample'
         ORDER BY ts DESC
-        LIMIT 20
+        LIMIT 200
         "#,
     )
     .fetch_all(pool)
@@ -1019,6 +1021,25 @@ pub async fn load_agent_diagnostics(pool: &SqlitePool) -> anyhow::Result<Vec<Age
         .collect()
 }
 
+pub async fn load_all_recording_states(
+    pool: &SqlitePool,
+) -> anyhow::Result<std::collections::HashMap<String, DeviceRecordingState>> {
+    let rows = sqlx::query(
+        r#"
+        SELECT device_id, desired_enabled, applied_enabled, revision, updated_at, acknowledged_at
+        FROM device_recording_control
+        "#,
+    )
+    .fetch_all(pool)
+    .await?;
+    let mut map = std::collections::HashMap::with_capacity(rows.len());
+    for row in rows {
+        let state = recording_state_from_row(&row)?;
+        map.insert(state.device_id.clone(), state);
+    }
+    Ok(map)
+}
+
 pub async fn load_recording_state(
     pool: &SqlitePool,
     device_id: &str,
@@ -1714,6 +1735,15 @@ async fn migrate(pool: &SqlitePool) -> anyhow::Result<()> {
         r#"
         CREATE INDEX IF NOT EXISTS idx_activity_log_device_ts
         ON activity_log(device_id, ts DESC)
+        "#,
+    )
+    .execute(pool)
+    .await?;
+
+    sqlx::query(
+        r#"
+        CREATE INDEX IF NOT EXISTS idx_activity_log_ts
+        ON activity_log(ts DESC)
         "#,
     )
     .execute(pool)
