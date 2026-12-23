@@ -7,7 +7,9 @@
   "capture_filters": {
     "default_mode": "record",
     "app_rules": [],
-    "domain_rules": []
+    "domain_rules": [],
+    "skip_private_windows": true,
+    "unknown_url_fallback": null
   },
   "screenshots": {
     "enabled": false,
