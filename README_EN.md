@@ -8,13 +8,21 @@ A headless, multi-device local activity telemetry system and hot-pluggable C-ABI
 
 ## 1. Screenshots
 
-### Live Fleet Monitor Wall (50–100+ Device Cards, 3 Densities & Slide-Over Inspector)
+### Live Fleet Monitor Wall (Real-Time Active Software, Window Titles, Top 3 App Duration Bars & Project Tags)
 
 ![Live Fleet Monitor Wall](docs/assets/Live.png)
 
-### Fleet Overview (Cluster KPIs, Anomaly Watchlist & Device Leaderboard)
+### Slide-Over Live Device Inspector (Current Activity, Top Apps Breakdown & Recent Timeline)
+
+![Slide-Over Live Device Inspector](docs/assets/LiveDrawer.png)
+
+### Fleet Overview (Cluster KPIs, Per-Device Leaderboard, 24h Rhythm & Shared App/Domain Durations)
 
 ![Fleet Overview](docs/assets/Home.png)
+
+### Device App-Duration Analytics (Proportional App Usage Treemap, Window Breakdown & Browser Domains)
+
+![Device App-Duration Analytics](docs/assets/Analysis.png)
 
 ### Fleet Summary Report & Reviews (Executive Markdown / Daily / Period / Git)
 
