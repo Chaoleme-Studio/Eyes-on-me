@@ -6,6 +6,7 @@ members = [
     "src/media",
     "src/ffi",
     "src/agent",
+    "src/cli",
     "src/server",
 ]
 resolver = "2"
