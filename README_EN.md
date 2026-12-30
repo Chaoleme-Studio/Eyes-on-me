@@ -46,6 +46,7 @@ Eyes_on_me/
 │   ├── media/                 # eyes-on-me-media: screenshots, dHash, OCR, durable spool, HTTP transport
 │   ├── ffi/                   # eyes-on-me-ffi: drop-in C-ABI cdylib, header, examples
 │   ├── agent/                 # eyes-on-me-agent: thin headless daemon (formerly client-desktop)
+│   ├── cli/                   # eyes-on-me-cli: standalone CLI collector (live terminal status, config file, durable spool)
 │   ├── server/                # eyes-on-me-server: Axum server + SQLite + MCP (formerly client-server)
 │   └── web/                   # Vue 3 + TypeScript + Vite console (light/dark themes)
 ├── scripts/                   # Dev, packaging, and isolated acceptance scripts
@@ -82,8 +83,10 @@ cd src/web && pnpm install && pnpm build && cd ../..
 # Start server (default http://127.0.0.1:5010, DB/eyes-on-me.db)
 ./scripts/run-server.sh
 
-# Start local agent in another terminal
+# Start local agent in another terminal (or use the standalone CLI collector)
 ./scripts/run-agent.sh
+# or:
+./scripts/run-cli.sh --help   # supports --server/--device-id/--save, config file, and durable spool
 ```
 
 For Vite hot reload: `./scripts/run-web-dev.sh` (`http://127.0.0.1:5173`).

@@ -46,6 +46,7 @@ Eyes_on_me/
 │   ├── media/                 # eyes-on-me-media：截图、dHash 去重、OCR、离线队列隔离、HTTP 上报
 │   ├── ffi/                   # eyes-on-me-ffi：热插拔 C-ABI 动态库（cdylib）与头文件/示例
 │   ├── agent/                 # eyes-on-me-agent：薄守护进程（原 client-desktop）
+│   ├── cli/                   # eyes-on-me-cli：独立命令行采集端（常驻终端实时状态、配置文件与离线缓存）
 │   ├── server/                # eyes-on-me-server：Axum 服务端 + SQLite + MCP（原 client-server）
 │   └── web/                   # Vue 3 + TypeScript + Vite 控制台（亮/暗双主题）
 ├── scripts/                   # 启动、打包、验收脚本
@@ -92,8 +93,10 @@ cd src/web && pnpm install && pnpm build && cd ../..
 # 2. 启动服务端（默认 http://127.0.0.1:5010，数据在 DB/eyes-on-me.db）
 ./scripts/run-server.sh
 
-# 3. 另开终端启动本机采集端
+# 3. 另开终端启动本机采集端（或使用独立 CLI 采集端）
 ./scripts/run-agent.sh
+# 或：
+./scripts/run-cli.sh --help   # 支持 --server/--device-id/--save 等参数，默认读写可执行文件旁配置与离线缓存
 ```
 
 本地前端热更新开发：
